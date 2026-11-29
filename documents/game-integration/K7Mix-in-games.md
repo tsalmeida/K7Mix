@@ -62,7 +62,9 @@ Both games run the same engine (Running Wild `frontend/sdl/music.c`, Knife and C
 - **A free-running tape arms a cue**: the next boundary, fired by the decoder thread at the exact frame (lead time = the crossfade/fadeout length, one block for `none`/`silence`).
 - **Tracks stream straight out of the package.** Stored ZIP entries are read as file sections; deflated ones are inflated in memory. **No extraction cache.** (Running Wild's old cache let a re-extract clobber a file a deck still held open.)
 - **`gainDb` is a playback level**, applied per deck. Licensed recordings are never re-encoded to fix loudness.
-- **Size the reader for the tapes you ship.** K7 Mix sets no track count; Running Wild's reader holds 64 tracks and **silently dropped 25 of Knife and Card's 89** until the cap was raised to 256 and made to log. Your self-test must count the tracks it loaded against the tape's manifest.
+- **MIDI tracks are decks too** (format version 3, 2026-11-29). A track with `"kind": "midi"` is read out of the package (`midi/trk_<id>.mid`, a few kilobytes) and handed to the engine's own piano synth, the `kac-piano-1` profile (`rwm_midi_*`; K7 Mix `documents/formats/playback-profile.md`, normative C in `native/kac_piano_reference.c`). Its PCM goes into the same ring, so transitions, skip and `gainDb` work unchanged. Every program is the piano, controllers and pitch bend are ignored, the drum channel is silent. A track naming another synth is skipped, never played on the piano. A MIDI deck seeks by skipping to a second before the point and rendering that second silently (no piano voice lasts longer than about 0.4 s).
+- **Read versions 1 to 3.** Version 1 stores a boundary on the outgoing track (`transitionOut`); versions 2 and 3 store it on the incoming one (`transitionIn`, the first track's being the loop back). The loader moves it back onto the outgoing track, where the engine keeps it. A version 2 track's `loop` is not honoured by the games yet, and a free tape still ends after its last track.
+- **Size the reader for the tapes you ship.** K7 Mix caps a tape's MIDI tracks at 300 and its audio by time, so both readers now hold 512 tracks (`K7M_TRACK_MAX`) and 1024 ZIP entries. Running Wild's reader once held 64 and **silently dropped 25 of Knife and Card's 89** until the cap was raised and made to log. Your self-test must count the tracks it loaded against the tape's manifest.
 - **Persist** (per user, never in the install folder): the tape in the deck, volume, the Music on/off, and the Mixtape's file and position.
 
 ## 4. The Walkman
@@ -149,9 +151,10 @@ Running Wild's own close-up, for comparison (same deck, keys, readout):
 
 - **Built by a script in the game's repo, never by hand, and never checked in.** `.k7m` output is gitignored; the builder is the tracked source (`tools/build_k7m_tapes.py`). It is deterministic: stable track ids, a fixed ZIP timestamp, every entry STORED, `manifest.json` first, a `licenses/NOTICE.txt`, atomic replace.
 - **The playback profile** is Ogg Vorbis, 44.1 kHz, stereo, q5 (`ffmpeg -ac 2 -ar 44100 -c:a libvorbis -q:a 5`). A licensed recording already on the profile is copied byte for byte. Level is matched with a per-track `gainDb` (Running Wild: -19 LUFS, true peak at most -1 dBTP), never by re-encoding.
-- **Music the game renders itself** (MIDI) is rendered with **the game's own synth**, ported faithfully (`tools/kac_midi_synth.py`), so the tape sounds exactly as the game always did. Its level may be set in the audio, since it is the game's own render.
+- **Music the game plays as MIDI is packed as MIDI tracks**, the `.mid` itself, never a render: the game plays it with its own synth, so the tape sounds exactly as the game always did, at a fraction of the size. Its level is a `gainDb`, measured on a render by the faithful port `tools/kac_midi_synth.py`: the gain to -19 LUFS, never past -1 dBTP. The piano is quiet, so this gain is about +15 dB and is not held to a recording's gain limits.
 - **Licensed music is found by catalogue title** in Phonotek's package and read from where the row says. The tape's use is recorded by ticking the game's project in the row's `tags_1`, and the tag is removed again when a tape stops using the cue.
-- **K7 Mix's duration rule** (preferred 90, hard 120 minutes) is enforced by K7 Mix's **export** validator. A game's builder should honour it. When a request says otherwise, the builder says so loudly and the game's docs record the exception (the Knife and Card tapes, below).
+- **K7 Mix's duration rule** (preferred 90, hard 120 minutes) is enforced by K7 Mix's **export** validator, and counts audio tracks only: MIDI tracks take no tape time, at most 300 per tape. A game's builder should honour it. When a request says otherwise, the builder says so loudly and the game's docs record the exception.
+- **The version**: a builder writes version 2 for a tape of audio and version 3 once it holds a MIDI track, as K7 Mix does.
 - **Ship**: `PackageRelease` copies exactly the release's official tapes into `music/tapes/` and throws if one is missing. Nothing else in the music folder ships. Licensed music ships only inside tapes, never as loose files. A `.k7m` is not encrypted by design: the format's legal note travels with it.
 - **Credits**: every composer or pack that asks for a credit gets it in the game's notices.
 
@@ -173,10 +176,11 @@ What was there before tapes: 89 Bach MIDI files (Mutopia Project) played by the 
 
 What it became:
 
+- **They became MIDI tapes on 2026-11-29**: the 89 `.mid` files themselves, played by the game's piano, 589 kB a tape instead of 83 MB of rendered Ogg, each piece levelled by its `gainDb` exactly as its render was. The user: *"allowing the format to include midi tracks might allow the entire track of every Knife and Card game we're creating to consist of midi tracks only and therefore be quite small and playable exactly the same way."*
 - **One tape per Steam release**: `valliberum-memory-challenges.k7m` (Cousine, ink #191410 on a #F2E9D3 label, #334D99 shell) and `valliberum-battle-mechanism.k7m` (Rock Salt, #191410 on #E0CDAB, #722424 shell). Both hold the same 89 pieces, one per track, in playlist order, with side B starting at track 56. Every boundary is `none`, because the synth render keeps its two-second tail. That is exactly how one piece used to follow the next.
 - **Shuffle mode** (2.1 B) reproduces the old playlist exactly. The player's keys take the tape off the shuffle, as in Running Wild.
-- **148 minutes**: over K7 Mix's 120-minute authoring maximum, knowingly, because the request was the whole old playlist on one tape. The K7 Mix app would refuse to re-export these tapes. Dropping pieces from the builder's `PIECES` list is the switch if the rule should win.
-- **The track cap** in the shared reader went from 64 to 256 (see 3).
+- **148 minutes**: over K7 Mix's 120-minute maximum while the pieces were Ogg renders; within the rules since they are MIDI tracks, which take no tape time.
+- **The track cap** in the shared reader went from 64 to 256, and to 512 with MIDI tracks (see 3).
 - **The Walkman** became real-size and partly in view on the table with no title (4.1), and the close-up became Running Wild's drawn deck with the tape drawn from its manifest (4.2). The media keys and the whole-game volume were added (4.3).
 
 ## 8. Checklist for the next game

@@ -72,7 +72,7 @@ public static class MixValidator
             issues.Error(issue.Message, issue.Field);
 
         // MIDI tracks take no tape time: the length limits count the audio alone.
-        var timeline = DurationMath.Timeline(AudioOnly(mix));
+        var timeline = TapeTime(mix);
         if (timeline > PlaybackProfile.HardMaximum)
         {
             issues.Error(
@@ -94,12 +94,16 @@ public static class MixValidator
         return issues;
     }
 
-    private static MixDocument AudioOnly(MixDocument mix)
+    /// <summary>
+    /// The time the tape's limits count: the timeline of its audio tracks alone,
+    /// because MIDI tracks take no tape time.
+    /// </summary>
+    public static TimeSpan TapeTime(MixDocument mix)
     {
-        if (!mix.Tracks.Any(t => t.IsMidi)) return mix;
+        if (!mix.Tracks.Any(t => t.IsMidi)) return DurationMath.Timeline(mix);
         var audio = mix.Clone();
         audio.Tracks.RemoveAll(t => t.IsMidi);
-        return audio;
+        return DurationMath.Timeline(audio);
     }
 
     public static string FormatMinutes(TimeSpan time)

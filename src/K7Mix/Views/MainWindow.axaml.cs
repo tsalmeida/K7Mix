@@ -785,7 +785,12 @@ public partial class MainWindow : Window
     {
         var issues = MixValidator.Validate(_mix);
         var timeline = MixValidator.FormatMinutes(DurationMath.Timeline(_mix));
-        DurationText.Text = $"Playback length {timeline} (preferred 90:00, hard 120:00). {_mix.Tracks.Count} track(s).";
+        var midi = _mix.Tracks.Count(t => t.IsMidi);
+        DurationText.Text = midi == 0
+            ? $"Playback length {timeline} (preferred 90:00, hard 120:00). {_mix.Tracks.Count} track(s)."
+            : $"Playback length {timeline}. Tape time {MixValidator.FormatMinutes(MixValidator.TapeTime(_mix))} " +
+              $"(preferred 90:00, hard 120:00): the {midi} MIDI track(s) take none, up to {MixDocument.MaxMidiTracks}. " +
+              $"{_mix.Tracks.Count} track(s).";
         var first = issues.Items.FirstOrDefault(i => i.Severity != IssueSeverity.Info);
         StatusText.Text = first?.Message
             ?? (string.IsNullOrWhiteSpace(_packagePath) ? "Unsaved mix." : Path.GetFileName(_packagePath));
