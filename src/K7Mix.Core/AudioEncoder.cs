@@ -28,7 +28,7 @@ public sealed class FfmpegAudioEncoder : IAudioEncoder
         | .mp3 | MPEG-1/2 Layer III via Windows Media Foundation (same family RunningWild uses) |
         | .flac | FLAC via Media Foundation when the platform decoder is present |
         | .ogg / .oga | Ogg Vorbis via NVorbis; copied without re-encoding when already 44100 Hz stereo Vorbis |
-        | .mid / .midi | Standard MIDI File rendered by the bundled GM synthesizer, then encoded |
+        | .mid / .midi | Kept as a MIDI track, played by the kac-piano-1 synth; or, when packed as audio, rendered by that synth and encoded |
 
         Not accepted: Opus-in-Ogg, Speex, MP4/AAC, WMA, Tracker modules, encrypted files.
         """;
@@ -45,8 +45,9 @@ public sealed class FfmpegAudioEncoder : IAudioEncoder
                 var report = MidiRenderer.RenderToWav(sourcePath, wav);
                 track.SourceExtension = extension;
                 EncodeWav(wav, destination);
+                track.EncodedProfile = PlaybackProfile.Id;
                 if (report.Unsupported.Count > 0)
-                    track.Source = Append(track.Source, "MIDI: " + string.Join("; ", report.Unsupported));
+                    track.Source = Append(track.Source, "MIDI played as piano: " + string.Join("; ", report.Unsupported));
             }
             finally
             {

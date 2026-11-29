@@ -11,6 +11,7 @@ public static class K7mPackage
     public const string ManifestName = "manifest.json";
     public const string SourceSnapshotName = "source/entry.md";
     public const int CurrentVersion = MixDocument.ManifestVersion;
+    public const string MidiDirectory = "midi";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -109,6 +110,16 @@ public static class K7mPackage
         ValidateRequiredFiles(mix, extractDirectory);
         foreach (var track in mix.Tracks)
         {
+            if (track.IsMidi)
+            {
+                // A MIDI track's length is the notes', not the manifest's say-so.
+                try { track.Duration = KacPiano.Duration(track.OriginalSourcePath!); }
+                catch (MixValidationException ex)
+                {
+                    throw new MixValidationException($"MIDI track '{track.Title}' cannot be played: {ex.Message}");
+                }
+                continue;
+            }
             if (track.Duration > TimeSpan.Zero) continue;
             var audio = track.OriginalSourcePath
                 ?? (string.IsNullOrWhiteSpace(track.PackagedAudioPath)
@@ -138,10 +149,21 @@ public static class K7mPackage
         for (var i = 0; i < mix.Tracks.Count; i++)
         {
             var track = mix.Tracks[i];
-            var dest = $"audio/{track.Id}{PlaybackProfile.FileExtension}";
             var source = track.OriginalSourcePath ?? AbsoluteFrom(null, track.PackagedAudioPath);
             if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
                 throw new MixValidationException($"Track '{track.Title}' has no audio file to package.");
+
+            if (track.IsMidi)
+            {
+                // Stored as it is: the file is the track, and its bytes are its sound.
+                var midi = $"{MidiDirectory}/{track.Id}.mid";
+                WriteBytes(zip, midi, File.ReadAllBytes(source));
+                track.PackagedAudioPath = midi;
+                track.Synth ??= KacPiano.Id;
+                continue;
+            }
+
+            var dest = $"audio/{track.Id}{PlaybackProfile.FileExtension}";
 
             using var output = new MemoryStream();
             encoder.EncodeToProfile(source, output, track);
@@ -231,7 +253,7 @@ internal sealed class ManifestDto
     public static ManifestDto From(MixDocument mix) => new()
     {
         Format = MixDocument.FormatName,
-        FormatVersion = MixDocument.ManifestVersion,
+        FormatVersion = mix.RequiredVersion,
         Locked = mix.Locked,
         Title = mix.Title,
         Description = mix.Description,
@@ -258,13 +280,17 @@ internal sealed class ManifestDto
             Codename = string.IsNullOrWhiteSpace(t.Codename) ? null : t.Codename,
             License = t.License,
             Source = t.Source,
-            Audio = t.PackagedAudioPath,
+            Kind = t.IsMidi ? "midi" : null,
+            Audio = t.IsMidi ? null : t.PackagedAudioPath,
+            Midi = t.IsMidi ? t.PackagedAudioPath : null,
+            Synth = t.IsMidi ? t.Synth ?? KacPiano.Id : null,
             DurationSeconds = t.Duration.TotalSeconds,
             SourceExtension = t.SourceExtension,
             SourceSha256 = t.SourceSha256,
-            EncodedProfile = t.EncodedProfile,
+            EncodedProfile = t.IsMidi ? null : t.EncodedProfile,
             TransitionIn = t.TransitionIn.ToToken(),
             Loop = t.Loop,
+            GainDb = t.GainDb == 0 ? null : t.GainDb,
         }).ToList(),
         LicenseDocuments = [.. mix.LicenseDocuments],
         UnknownFields = new Dictionary<string, string>(mix.UnknownFields, StringComparer.OrdinalIgnoreCase),
@@ -297,6 +323,11 @@ internal sealed class ManifestDto
         mix.LicenseDocuments.AddRange(LicenseDocuments);
         foreach (var t in Tracks)
         {
+            var midi = string.Equals(t.Kind, "midi", StringComparison.OrdinalIgnoreCase);
+            if (!midi && !string.IsNullOrWhiteSpace(t.Kind) &&
+                !string.Equals(t.Kind, "audio", StringComparison.OrdinalIgnoreCase))
+                throw new MixValidationException($"Track '{t.Title}' is of an unknown kind '{t.Kind}'.");
+            var file = midi ? t.Midi : t.Audio;
             mix.Tracks.Add(new MixTrack
             {
                 Id = string.IsNullOrWhiteSpace(t.Id) ? MixTrack.NewId() : t.Id,
@@ -307,11 +338,14 @@ internal sealed class ManifestDto
                 Duration = TimeSpan.FromSeconds(t.DurationSeconds),
                 TransitionIn = TransitionParser.Parse(t.TransitionIn, mix.Tracks.Count),
                 Loop = t.Loop,
-                PackagedAudioPath = t.Audio,
-                OriginalSourcePath = Combine(root, t.Audio),
+                PackagedAudioPath = file,
+                OriginalSourcePath = Combine(root, file),
                 SourceExtension = t.SourceExtension,
                 SourceSha256 = t.SourceSha256,
                 EncodedProfile = t.EncodedProfile ?? PlaybackProfile.Id,
+                Kind = midi ? TrackKind.Midi : TrackKind.Audio,
+                Synth = midi ? t.Synth ?? KacPiano.Id : null,
+                GainDb = t.GainDb ?? 0,
             });
         }
         if (FormatVersion < 2) MigrateTransitionsToVersion2(mix);
@@ -360,7 +394,18 @@ internal sealed class TrackDto
     public string? Codename { get; set; }
     public string? License { get; set; }
     public string? Source { get; set; }
+    /// <summary>"midi" for a MIDI track (format version 3); absent or "audio" otherwise.</summary>
+    public string? Kind { get; set; }
     public string? Audio { get; set; }
+
+    /// <summary>A MIDI track's Standard MIDI File, midi/&lt;id&gt;.mid.</summary>
+    public string? Midi { get; set; }
+
+    /// <summary>The synth profile a MIDI track is played with (kac-piano-1).</summary>
+    public string? Synth { get; set; }
+
+    /// <summary>Playback level in dB, applied when the track plays.</summary>
+    public double? GainDb { get; set; }
     public double DurationSeconds { get; set; }
     public string? SourceExtension { get; set; }
     public string? SourceSha256 { get; set; }

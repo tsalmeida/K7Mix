@@ -10,6 +10,17 @@ public sealed class MixAppearance
     public string? BackArtworkPath { get; set; }
 }
 
+/// <summary>
+/// What a track's packaged file is. An audio track is Ogg Vorbis in the playback
+/// profile; a MIDI track is the Standard MIDI File itself, played at playback time
+/// by the synth profile it names (<see cref="MixTrack.Synth"/>).
+/// </summary>
+public enum TrackKind
+{
+    Audio,
+    Midi,
+}
+
 public sealed class MixTrack
 {
     public string Id { get; set; } = NewId();
@@ -44,6 +55,53 @@ public sealed class MixTrack
     public string? SourceSha256 { get; set; }
     public string EncodedProfile { get; set; } = PlaybackProfile.Id;
 
+    /// <summary>Audio, or MIDI kept as MIDI. Only a .mid/.midi source can be MIDI.</summary>
+    public TrackKind Kind { get; set; } = TrackKind.Audio;
+
+    /// <summary>The synth profile a MIDI track is played with; null on audio tracks.</summary>
+    public string? Synth { get; set; }
+
+    /// <summary>
+    /// The track's playback level in dB, applied when it plays and never to the
+    /// file. A MIDI track gets one when it is added, so the quiet piano reaches the
+    /// tape's level.
+    /// </summary>
+    public double GainDb { get; set; }
+
+    public bool IsMidi => Kind == TrackKind.Midi;
+
+    public static bool IsMidiFile(string? path)
+    {
+        var extension = Path.GetExtension(path ?? "");
+        return extension.Equals(".mid", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".midi", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Point the track at a source file. A MIDI file becomes a MIDI track, with its
+    /// length and playback level worked out from the notes; anything else is audio.
+    /// </summary>
+    public void UseSource(string path, Func<string, TimeSpan> probeAudioDuration)
+    {
+        OriginalSourcePath = path;
+        SourceExtension = Path.GetExtension(path);
+        if (IsMidiFile(path))
+        {
+            var song = KacPiano.Load(path);
+            Kind = TrackKind.Midi;
+            Synth = KacPiano.Id;
+            Duration = song.Duration;
+            GainDb = KacPiano.SuggestedGainDb(song);
+        }
+        else
+        {
+            Kind = TrackKind.Audio;
+            Synth = null;
+            GainDb = 0;
+            Duration = probeAudioDuration(path);
+        }
+    }
+
     public static string NewId() => "trk_" + Guid.NewGuid().ToString("N");
 }
 
@@ -52,8 +110,17 @@ public sealed class MixDocument
     /// <summary>
     /// Version 2 moved each transition from the outgoing track to the incoming one
     /// and added the per-track loop flag. Version 1 files are migrated on load.
+    /// Version 3 added MIDI tracks. A package is written as version 3 only when it
+    /// holds one, so a tape of audio stays readable by version 2 players.
     /// </summary>
-    public const int ManifestVersion = 2;
+    public const int ManifestVersion = 3;
+
+    public const int AudioOnlyVersion = 2;
+
+    /// <summary>A tape holds at most this many MIDI tracks. They take no tape time.</summary>
+    public const int MaxMidiTracks = 300;
+
+    public int RequiredVersion => Tracks.Any(t => t.IsMidi) ? ManifestVersion : AudioOnlyVersion;
 
     public const string FormatName = "k7m";
 
@@ -153,6 +220,9 @@ public sealed class MixDocument
                 SourceExtension = track.SourceExtension,
                 SourceSha256 = track.SourceSha256,
                 EncodedProfile = track.EncodedProfile,
+                Kind = track.Kind,
+                Synth = track.Synth,
+                GainDb = track.GainDb,
             });
         }
         return copy;

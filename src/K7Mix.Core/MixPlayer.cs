@@ -272,7 +272,15 @@ public sealed class MixPlayer : IDisposable
         var extension = Path.GetExtension(path).ToLowerInvariant();
         ISampleProvider provider;
         IDisposable disposable;
-        if (extension is ".ogg" or ".oga")
+        if (track.IsMidi)
+        {
+            if (!string.Equals(track.Synth ?? KacPiano.Id, KacPiano.Id, StringComparison.OrdinalIgnoreCase))
+                throw new MixValidationException($"'{track.Title}' needs the synth '{track.Synth}', which this app does not have.");
+            var midi = new KacPianoSampleProvider(KacPiano.Load(path));
+            provider = midi;
+            disposable = midi;
+        }
+        else if (extension is ".ogg" or ".oga")
         {
             var vorbis = new VorbisWaveReader(path);
             provider = vorbis.ToSampleProvider();
@@ -290,11 +298,43 @@ public sealed class MixPlayer : IDisposable
         if (provider.WaveFormat.Channels == 1)
             provider = new MonoToStereoSampleProvider(provider);
 
+        // The track's own playback level sits under the transition gain, as in the
+        // games: a deck's gain times the track's level.
+        if (track.GainDb != 0)
+            provider = new VolumeSampleProvider(provider) { Volume = (float)Math.Pow(10, track.GainDb / 20) };
+
         var volume = new VolumeSampleProvider(new MixerFormatSampleProvider(provider, _mixer!.WaveFormat))
         {
             Volume = 1,
         };
         return new Opened(volume, disposable);
+    }
+
+    /// <summary>
+    /// A MIDI track as a stereo 44.1 kHz source: the piano's mono output on both
+    /// channels, quantised to 16 bits the way the games' MIDI deck writes it.
+    /// </summary>
+    private sealed class KacPianoSampleProvider(KacPiano.Song song) : ISampleProvider, IDisposable
+    {
+        private readonly KacPiano.Player _player = new(song);
+
+        public WaveFormat WaveFormat { get; } =
+            WaveFormat.CreateIeeeFloatWaveFormat(KacPiano.SampleRate, PlaybackProfile.Channels);
+
+        public int Read(float[] buffer, int offset, int count)
+        {
+            var written = 0;
+            while (written + 1 < count && _player.Active)
+            {
+                var s = (short)(_player.NextSample() * 32767.0) / 32768f;
+                buffer[offset + written] = s;
+                buffer[offset + written + 1] = s;
+                written += 2;
+            }
+            return written;
+        }
+
+        public void Dispose() { }
     }
 
     private sealed record Opened(VolumeSampleProvider Provider, IDisposable Disposable);

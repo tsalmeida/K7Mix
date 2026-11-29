@@ -41,6 +41,21 @@ public static class MixValidator
 
             if (track.Duration <= TimeSpan.Zero)
                 issues.Error($"Track {i + 1} ('{track.Title}') has no duration.");
+
+            if (track.IsMidi)
+            {
+                if (!string.Equals(track.Synth ?? KacPiano.Id, KacPiano.Id, StringComparison.OrdinalIgnoreCase))
+                    issues.Error($"Track {i + 1} ('{track.Title}') asks for the synth '{track.Synth}', which this app does not have.");
+                if (track.OriginalSourcePath is { } source && !MixTrack.IsMidiFile(source))
+                    issues.Error($"Track {i + 1} ('{track.Title}') is a MIDI track, but its file is not a .mid.");
+            }
+        }
+
+        var midiCount = mix.Tracks.Count(t => t.IsMidi);
+        if (midiCount > MixDocument.MaxMidiTracks)
+        {
+            issues.Error(
+                $"The mix has {midiCount} MIDI tracks; a tape holds at most {MixDocument.MaxMidiTracks}. Export is blocked.");
         }
 
         if (mix.SideBStartTrack is { } start)
@@ -56,7 +71,8 @@ public static class MixValidator
         foreach (var issue in DurationMath.ValidateTransitions(mix).Items)
             issues.Error(issue.Message, issue.Field);
 
-        var timeline = DurationMath.Timeline(mix);
+        // MIDI tracks take no tape time: the length limits count the audio alone.
+        var timeline = DurationMath.Timeline(AudioOnly(mix));
         if (timeline > PlaybackProfile.HardMaximum)
         {
             issues.Error(
@@ -76,6 +92,14 @@ public static class MixValidator
 
         issues.Info(LegalNotice.PackagingDoesNotGrantPermission);
         return issues;
+    }
+
+    private static MixDocument AudioOnly(MixDocument mix)
+    {
+        if (!mix.Tracks.Any(t => t.IsMidi)) return mix;
+        var audio = mix.Clone();
+        audio.Tracks.RemoveAll(t => t.IsMidi);
+        return audio;
     }
 
     public static string FormatMinutes(TimeSpan time)

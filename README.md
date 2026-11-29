@@ -33,7 +33,9 @@ Chosen to match Running Wild's music device (`frontend/sdl/music.c`: `RWM_SAMPLE
 | Quality | q5 (ffmpeg `-q:a 5`) |
 | Decode target | signed 16-bit PCM |
 
-Every packaged track uses that profile. Original sources are kept; MIDI is rendered only while authoring. Unchanged packaged tracks are not re-encoded when they already match.
+Every packaged audio track uses that profile. Original sources are kept. Unchanged packaged tracks are not re-encoded when they already match.
+
+A `.mid` file is kept as a **MIDI track**: the package stores the file itself (a few kilobytes) and names the synth that plays it, `kac-piano-1`, the piano Knife and Card and Running Wild play MIDI with. Audio and MIDI tracks can share a tape. Programs, controllers and pitch bend fall back to the piano, and drums (channel 10) are silent. A tape holds at most 300 MIDI tracks, and they take no tape time. A tape with a MIDI track is format version 3; a tape of audio is still version 2. See `documents/formats/k7m-container.md`.
 
 Import is by decoder, not by extension. See `documents/formats/playback-profile.md`.
 

@@ -143,10 +143,11 @@ public partial class MainWindow : Window
         var side = _mix.SideOf(i) == 0 ? "A" : "B";
         var code = string.IsNullOrWhiteSpace(t.Codename) ? "" : $" · {t.Codename}";
         var loop = t.Loop ? " ×2" : "";
+        var midi = t.IsMidi ? " · MIDI" : "";
         // The transition is drawn pointing in, because that is the track it belongs
         // to. On the first track the arrow curls back: it is the loop to the start.
         var arrow = i == 0 ? "↩" : "←";
-        return $"{i + 1}. [{side}] {t.Title}{code}{loop}  " +
+        return $"{i + 1}. [{side}] {t.Title}{code}{midi}{loop}  " +
                $"{MixValidator.FormatMinutes(t.Duration)}  {arrow} {t.TransitionIn.ToToken()}";
     }
 
@@ -174,6 +175,8 @@ public partial class MainWindow : Window
         AudioOpenButton.IsEnabled = audioExists;
         AudioFolderButton.IsEnabled = audioExists;
         TrackLoopBox.IsChecked = track?.Loop ?? false;
+        TrackMidiBox.IsVisible = track is not null && MixTrack.IsMidiFile(track.OriginalSourcePath);
+        TrackMidiBox.IsChecked = track?.IsMidi ?? false;
         TransitionKindBox.SelectedItem = track?.TransitionIn.Kind switch
         {
             TransitionKind.Crossfade => "crossfade",
@@ -250,6 +253,31 @@ public partial class MainWindow : Window
         UpdateNowPlaying();
     }
 
+    /// <summary>
+    /// A MIDI file is kept as MIDI unless this is unticked; then it is rendered by
+    /// the same piano and packed as Ogg, for players that only read audio tapes.
+    /// </summary>
+    private void OnTrackMidiChanged(object? sender, RoutedEventArgs e)
+    {
+        if (Suppressed) return;
+        var track = _editingTrack;
+        if (track is null || !MixTrack.IsMidiFile(track.OriginalSourcePath)) return;
+        if (TrackMidiBox.IsChecked == true)
+        {
+            track.Kind = TrackKind.Midi;
+            track.Synth = KacPiano.Id;
+        }
+        else
+        {
+            track.Kind = TrackKind.Audio;
+            track.Synth = null;
+        }
+        _player?.Dispose();
+        _player = null;
+        RebuildTracks();
+        UpdateStatus();
+    }
+
     private void OnTransitionChanged(object? sender, SelectionChangedEventArgs e) => ApplyTransition();
 
     private void OnTransitionDurationChanged(object? sender, TextChangedEventArgs e) => ApplyTransition();
@@ -308,7 +336,7 @@ public partial class MainWindow : Window
             var result = MarkdownImporter.Import(File.ReadAllText(path), folder);
             foreach (var track in result.Document.Tracks)
             {
-                try { track.Duration = FfmpegAudioEncoder.ProbeDuration(track.OriginalSourcePath!); }
+                try { track.UseSource(track.OriginalSourcePath!, FfmpegAudioEncoder.ProbeDuration); }
                 catch (Exception ex)
                 {
                     result.Issues.Error($"Could not read '{track.Title}': {ex.Message}");
@@ -474,14 +502,9 @@ public partial class MainWindow : Window
             }
             try
             {
-                var duration = FfmpegAudioEncoder.ProbeDuration(path);
-                _mix.Tracks.Add(new MixTrack
-                {
-                    Title = Path.GetFileNameWithoutExtension(path),
-                    Duration = duration,
-                    OriginalSourcePath = path,
-                    SourceExtension = Path.GetExtension(path),
-                });
+                var track = new MixTrack { Title = Path.GetFileNameWithoutExtension(path) };
+                track.UseSource(path, FfmpegAudioEncoder.ProbeDuration);
+                _mix.Tracks.Add(track);
             }
             catch (Exception ex)
             {
@@ -515,9 +538,7 @@ public partial class MainWindow : Window
         }
         try
         {
-            track.OriginalSourcePath = path;
-            track.SourceExtension = Path.GetExtension(path);
-            track.Duration = FfmpegAudioEncoder.ProbeDuration(path);
+            track.UseSource(path, FfmpegAudioEncoder.ProbeDuration);
             if (string.IsNullOrWhiteSpace(track.Title))
                 track.Title = Path.GetFileNameWithoutExtension(path);
             BindSelectedTrack();

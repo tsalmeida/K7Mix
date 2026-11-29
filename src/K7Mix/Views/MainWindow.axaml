@@ -323,6 +323,11 @@
                     <TextBlock Classes="icon" Text="&#xf07c;" />
                   </Button>
                 </Grid>
+                <CheckBox x:Name="TrackMidiBox"
+                          Content="Keep as MIDI (a few kilobytes, played by the kac-piano-1 piano)"
+                          ToolTip.Tip="Untick to render this MIDI file with the same piano and pack it as audio"
+                          IsVisible="False"
+                          IsCheckedChanged="OnTrackMidiChanged" />
                 <CheckBox x:Name="TrackLoopBox"
                           Content="Play this track twice before moving on"
                           IsCheckedChanged="OnTrackLoopChanged" />
