@@ -75,6 +75,37 @@ public class PlayerRenderTests : IDisposable
     }
 
     [Fact]
+    public void Decks_prepared_ahead_of_the_boundary_play_the_same_samples()
+    {
+        var a = Constant("a.wav", 0.5f, 4410);
+        var b = Constant("b.wav", -0.25f, 4410);
+        var c = Constant("c.wav", 0.125f, 4410);
+        var mix = new MixDocument { Title = "Test" };
+        mix.Tracks.Add(new MixTrack { Title = "A", Duration = TimeSpan.FromSeconds(0.1), OriginalSourcePath = a, Loop = true });
+        mix.Tracks.Add(new MixTrack { Title = "B", Duration = TimeSpan.FromSeconds(0.1), OriginalSourcePath = b });
+        mix.Tracks.Add(new MixTrack { Title = "C", Duration = TimeSpan.FromSeconds(0.1), OriginalSourcePath = c });
+
+        using var player = new MixPlayer(mix);
+        player.StartOffline();
+        var left = new List<float>();
+        var buffer = new float[2 * 777];
+        // Two full laps of the tape, with the timer's work between every buffer.
+        while (left.Count < 4410 * 8)
+        {
+            player.TickOffline();
+            player.RenderOffline(buffer);
+            for (var i = 0; i < buffer.Length; i += 2) left.Add(buffer[i]);
+        }
+
+        float[] lap = [0.5f, 0.5f, -0.25f, 0.125f];
+        for (var i = 0; i < 4410 * 8; i++)
+        {
+            var expected = lap[(i / 4410) % 4];
+            Assert.True(Math.Abs(left[i] - expected) < 1e-3, $"Sample {i} is {left[i]}, expected {expected}.");
+        }
+    }
+
+    [Fact]
     public void Boundary_time_counts_down_to_the_loop_and_the_transition()
     {
         var mix = new MixDocument { Title = "Test" };

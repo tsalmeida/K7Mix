@@ -25,6 +25,12 @@ public sealed class MixPlayer : IDisposable
     private Deck? _outgoing;
     private Deck? _incoming;
     private int _armedTrack = -1;
+
+    // The next track's deck, opened ahead of time on the timer thread so the audio
+    // callback never waits on a file. Retired decks are closed there too.
+    private Deck? _prepared;
+    private int _preparedFor = -1;
+    private readonly List<IDisposable> _retired = [];
     private bool _wasTransitioning;
     private TimeSpan _lastPosition;
     private long _framesRendered;
@@ -85,9 +91,17 @@ public sealed class MixPlayer : IDisposable
             _transport.Stop();
             try { _output?.Stop(); } catch { /* ignore */ }
             CloseDecks();
+            if (_prepared is not null) _retired.Add(_prepared.Disposable);
+            _prepared = null;
+            _preparedFor = -1;
             _armedTrack = -1;
             _wasTransitioning = false;
             Remember();
+            foreach (var d in _retired)
+            {
+                try { d.Dispose(); } catch { /* ignore */ }
+            }
+            _retired.Clear();
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -131,16 +145,81 @@ public sealed class MixPlayer : IDisposable
         }
     }
 
-    /// <summary>Tells the window when the track, transition or repeat changed.</summary>
+    /// <summary>
+    /// Tells the window when the track, transition or repeat changed, closes the
+    /// decks the audio thread retired, and opens the next track's deck ahead of
+    /// its boundary. File work happens here, outside the lock the audio holds.
+    /// </summary>
     private void Tick()
     {
         bool changed;
+        IDisposable[] retired;
+        int wanted;
         lock (_gate)
         {
             changed = Snapshot() != _notified;
             if (changed) Remember();
+            retired = [.. _retired];
+            _retired.Clear();
+            wanted = _transport.IsPlaying ? UpcomingTrack() : -1;
+            if (wanted == _preparedFor) wanted = -1;
         }
+        foreach (var d in retired)
+        {
+            try { d.Dispose(); } catch { /* ignore */ }
+        }
+        if (wanted >= 0) Prepare(wanted);
         if (changed) Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// The track whose deck the audio will need next: the incoming track once a
+    /// transition is running, otherwise the one after the current track.
+    /// </summary>
+    private int UpcomingTrack()
+    {
+        if (!_transport.HasTracks) return -1;
+        if (_transport.IsTransitioning)
+            return _incoming is null && _transport.IncomingTrackIndex is { } to ? to : -1;
+        return _mix.NextIndex(_transport.CurrentTrackIndex);
+    }
+
+    private void Prepare(int index)
+    {
+        Deck deck;
+        try
+        {
+            deck = Open(_mix.Tracks[index]);
+            // Decode a little and rewind, so the first buffer the audio asks for
+            // does not pay for setting the decoder up.
+            if (deck.Stream is { CanSeek: true } stream)
+            {
+                deck.Provider.Read(new float[4096], 0, 4096);
+                stream.Position = 0;
+            }
+        }
+        catch
+        {
+            return; // the audio thread opens it itself and reports the error
+        }
+        lock (_gate)
+        {
+            if (_prepared is not null) _retired.Add(_prepared.Disposable);
+            _prepared = deck;
+            _preparedFor = index;
+        }
+    }
+
+    /// <summary>The deck prepared for this track, or a freshly opened one.</summary>
+    private Deck Take(int index)
+    {
+        if (_prepared is { } deck && _preparedFor == index)
+        {
+            _prepared = null;
+            _preparedFor = -1;
+            return deck;
+        }
+        return Open(_mix.Tracks[index]);
     }
 
     private (int, bool, bool, TransportState) Snapshot() =>
@@ -242,6 +321,9 @@ public sealed class MixPlayer : IDisposable
         }
     }
 
+    /// <summary>Runs the timer's work once: retiring decks and preparing the next.</summary>
+    internal void TickOffline() => Tick();
+
     /// <summary>Renders the next interleaved samples the device would have asked for.</summary>
     internal int RenderOffline(float[] buffer) => Render(buffer, 0, buffer.Length);
 
@@ -250,7 +332,10 @@ public sealed class MixPlayer : IDisposable
         if (_output is not null && _mixer is not null) return;
         EnsureMixer();
         _output?.Dispose();
-        _output = new WaveOutEvent { DesiredLatency = 100 };
+        // Three buffers over 300 ms: a pause on the audio thread (a collection, the
+        // window redrawing the cassette) is absorbed instead of heard.
+        _output = new WaveOutEvent { DesiredLatency = 300, NumberOfBuffers = 3 };
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         _output.Init(new TapeSampleProvider(_mixer!.WaveFormat, Render).ToWaveProvider16());
     }
 
@@ -259,7 +344,7 @@ public sealed class MixPlayer : IDisposable
         CloseDecks();
         var track = _transport.CurrentTrack;
         if (track is null) return;
-        _outgoing = Open(track);
+        _outgoing = Take(_transport.CurrentTrackIndex);
         _mixer?.AddMixerInput(_outgoing.Provider);
         _armedTrack = _transport.CurrentTrackIndex;
         _lastPosition = _transport.PositionOnTrack;
@@ -287,7 +372,7 @@ public sealed class MixPlayer : IDisposable
         var to = _transport.IncomingTrackIndex;
         if (to is null) return;
         if (_incoming is not null) return;
-        _incoming = Open(_mix.Tracks[to.Value]);
+        _incoming = Take(to.Value);
         _mixer?.AddMixerInput(_incoming.Provider);
         ApplyGains();
     }
@@ -297,7 +382,7 @@ public sealed class MixPlayer : IDisposable
         if (_outgoing is not null)
         {
             _mixer?.RemoveMixerInput(_outgoing.Provider);
-            _outgoing.Disposable.Dispose();
+            _retired.Add(_outgoing.Disposable);
         }
         _outgoing = _incoming;
         _incoming = null;
@@ -319,8 +404,8 @@ public sealed class MixPlayer : IDisposable
     {
         if (_outgoing is not null) _mixer?.RemoveMixerInput(_outgoing.Provider);
         if (_incoming is not null) _mixer?.RemoveMixerInput(_incoming.Provider);
-        _outgoing?.Disposable.Dispose();
-        _incoming?.Disposable.Dispose();
+        if (_outgoing is not null) _retired.Add(_outgoing.Disposable);
+        if (_incoming is not null) _retired.Add(_incoming.Disposable);
         _outgoing = null;
         _incoming = null;
     }
