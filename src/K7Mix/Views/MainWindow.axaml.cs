@@ -65,7 +65,11 @@ public partial class MainWindow : Window
 #if COMPANIONKIT
         Tekhnexos.CompanionKit.Vim.SetEnable(DescriptionBox, true);
 #endif
-        VersionText.Text = $"v{Brand.Version}";
+        StatusText.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty)
+                StatusBar.IsVisible = !string.IsNullOrWhiteSpace(StatusText.Text);
+        };
         FontBox.ItemsSource = CassetteFont.All.Select(f => f.DisplayName).ToList();
         TransitionKindBox.ItemsSource = new[] { "none", "crossfade", "fadeout", "silence" };
         TrackList.ItemsSource = _trackRows;
@@ -190,8 +194,8 @@ public partial class MainWindow : Window
         TransitionHintText.Text = track is null
             ? ""
             : TrackList.SelectedIndex == 0
-                ? "This is the loop back to the start, played when the tape reaches the end of the last track."
-                : "Played when the previous track hands over to this one.";
+                ? "Loops back from the last track."
+                : "";
     }
 
     private void ReadMetadata()
@@ -313,7 +317,7 @@ public partial class MainWindow : Window
         _mix = new MixDocument();
         _packagePath = null;
         Bind();
-        StatusText.Text = "New mix. Add tracks or import a Tekhnexos Markdown export.";
+        StatusText.Text = "";
     }
 
     private async void OnImportClick(object? sender, RoutedEventArgs e)
@@ -382,8 +386,8 @@ public partial class MainWindow : Window
             _settings.Remember(path);
             Bind();
             StatusText.Text = _mix.Locked
-                ? $"Opened locked mix {Path.GetFileName(path)} — {_mix.Tracks.Count} track(s). Play is available; editing is not."
-                : $"Opened {Path.GetFileName(path)} — {_mix.Tracks.Count} track(s).";
+                ? "This mix is locked."
+                : "";
         }
         catch (Exception ex)
         {
@@ -396,7 +400,7 @@ public partial class MainWindow : Window
     {
         if (_mix.Locked)
         {
-            StatusText.Text = "This mix is locked. Use Save locked copy from an editable original, or start a new mix.";
+            StatusText.Text = "This mix is locked.";
             return;
         }
         await SaveAsync(lockedCopy: false);
@@ -442,7 +446,7 @@ public partial class MainWindow : Window
                 _settings.Remember(path);
             }
             StatusText.Text = lockedCopy
-                ? $"Wrote locked copy {Path.GetFileName(path)}. The editable mix is unchanged."
+                ? $"Wrote locked copy {Path.GetFileName(path)}."
                 : $"Saved {Path.GetFileName(path)}.";
         }
         catch (Exception ex)
@@ -677,7 +681,7 @@ public partial class MainWindow : Window
         EnsurePlayer();
         if (_player is not null && !_player.Next())
             StatusText.Text = _player.Transport.IsTransitioning
-                ? "A transition is already running. Next is ignored until it finishes."
+                ? "A transition is running."
                 : "No next track.";
         UpdateNowPlaying();
     }

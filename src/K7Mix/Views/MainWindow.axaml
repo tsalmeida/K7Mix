@@ -52,6 +52,12 @@
     <Style Selector="Button.pill.lime TextBlock.icon">
       <Setter Property="Foreground" Value="{StaticResource TkxLime}" />
     </Style>
+    <Style Selector="Button.pill.violet TextBlock.icon">
+      <Setter Property="Foreground" Value="{StaticResource TkxViolet}" />
+    </Style>
+    <Style Selector="Button.pill.sky TextBlock.icon">
+      <Setter Property="Foreground" Value="{StaticResource TkxSky}" />
+    </Style>
     <Style Selector="Button.pill.orange TextBlock.icon">
       <Setter Property="Foreground" Value="{StaticResource TkxOrange}" />
     </Style>
@@ -59,61 +65,41 @@
 
   <Border Classes="page">
     <DockPanel Margin="12">
+      <!-- The site's three zones: getting a mix in on the left, what acts on this
+           mix in the centre, a new mix on the right. -->
       <Border DockPanel.Dock="Top" Classes="section bar" Margin="0,0,0,12">
-        <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-            <TextBlock Classes="title" Text="K7 Mix" VerticalAlignment="Center" />
-            <TextBlock Classes="caption" Text="Cassette mixes" VerticalAlignment="Center" />
-          </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-            <Button Classes="pill lime" Click="OnNewClick">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Classes="icon" Text="&#xf15b;" />
-                <TextBlock Text="New" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Classes="pill amber" Click="OnImportClick">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Classes="icon" Text="&#xf56f;" />
-                <TextBlock Text="Import Markdown" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Classes="pill amber" Click="OnOpenClick">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Classes="icon" Text="&#xf07c;" />
-                <TextBlock Text="Open" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Classes="pill lime" Click="OnSaveClick">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Classes="icon" Text="&#xf0c7;" />
-                <TextBlock Text="Save" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Classes="pill green" Click="OnSaveLockedClick">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Classes="icon" Text="&#xf023;" />
-                <TextBlock Text="Save locked copy" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Classes="pill pink" Click="OnPrintClick">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Classes="icon" Text="&#xf02f;" />
-                <TextBlock Text="Print insert" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-          </StackPanel>
-        </Grid>
+        <views:TopBar>
+          <Button Classes="pill amber" Click="OnOpenClick" Width="40" Padding="0"
+                  ToolTip.Tip="Open" AutomationProperties.Name="Open">
+            <TextBlock Classes="icon" Text="&#xf07c;" HorizontalAlignment="Center" />
+          </Button>
+          <Button Classes="pill orange" Click="OnImportClick" Width="40" Padding="0"
+                  ToolTip.Tip="Import Markdown" AutomationProperties.Name="Import Markdown">
+            <TextBlock Classes="icon" Text="&#xf56f;" HorizontalAlignment="Center" />
+          </Button>
+          <Button views:TopBar.Zone="Center" Classes="pill lime" Click="OnSaveClick" Width="40" Padding="0"
+                  ToolTip.Tip="Save" AutomationProperties.Name="Save">
+            <TextBlock Classes="icon" Text="&#xf0c7;" HorizontalAlignment="Center" />
+          </Button>
+          <Button views:TopBar.Zone="Center" Classes="pill violet" Click="OnSaveLockedClick" Width="40" Padding="0"
+                  ToolTip.Tip="Save locked copy" AutomationProperties.Name="Save locked copy">
+            <TextBlock Classes="icon" Text="&#xf023;" HorizontalAlignment="Center" />
+          </Button>
+          <Button views:TopBar.Zone="Center" Classes="pill pink" Click="OnPrintClick" Width="40" Padding="0"
+                  ToolTip.Tip="Print insert" AutomationProperties.Name="Print insert">
+            <TextBlock Classes="icon" Text="&#xf02f;" HorizontalAlignment="Center" />
+          </Button>
+          <Button views:TopBar.Zone="Right" Classes="pill emerald" Click="OnNewClick" Width="40" Padding="0"
+                  ToolTip.Tip="New mix" AutomationProperties.Name="New mix">
+            <TextBlock Classes="icon" Text="&#xf15b;" HorizontalAlignment="Center" />
+          </Button>
+        </views:TopBar>
       </Border>
 
-      <Border DockPanel.Dock="Bottom" Classes="section bar" Margin="0,12,0,0">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock x:Name="StatusText" Classes="caption"
-                     TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                     VerticalAlignment="Center" />
-          <TextBlock x:Name="VersionText" Grid.Column="1" Classes="caption"
-                     Margin="16,0,0,0" VerticalAlignment="Center" />
-        </Grid>
+      <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Classes="section bar" Margin="0,12,0,0" IsVisible="False">
+        <TextBlock x:Name="StatusText" Classes="caption"
+                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" />
       </Border>
 
       <Grid ColumnDefinitions="340,*,300" ColumnSpacing="12">
@@ -121,25 +107,17 @@
           <StackPanel Spacing="12">
             <Border Classes="section">
               <StackPanel Spacing="8">
-                <TextBlock Classes="heading" Text="Cassette" />
                 <views:CassetteView x:Name="TapeView" Height="200" />
-                <TextBlock Classes="caption" Text="The same plate Running Wild draws on the Settings table." />
               </StackPanel>
             </Border>
             <Border Classes="section">
               <StackPanel Spacing="8">
-                <TextBlock Classes="heading" Text="Jewel case" />
                 <views:JewelCaseView x:Name="CaseView" Height="170" />
-                <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="The J-card as it prints: front, spine and back, with the fold lines. Artwork is cropped from the middle to fit each panel. Print insert writes the PDF at actual size." />
               </StackPanel>
             </Border>
             <Border Classes="section">
               <StackPanel Spacing="8">
-                <TextBlock Classes="heading" Text="Transport" />
-                <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="Skip honours the transition. That cannot be turned off. At the end, the tape loops back to track 1." />
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <WrapPanel ItemSpacing="6" LineSpacing="6">
                   <!-- The glyph on this one follows the transport: play when it is
                        not playing, pause when it is. See UpdateNowPlaying. -->
                   <Button Classes="pill lime" Click="OnPlayPauseClick"
@@ -155,7 +133,7 @@
                           ToolTip.Tip="Next track" AutomationProperties.Name="Next track">
                     <TextBlock Classes="icon" Text="&#xf051;" />
                   </Button>
-                </StackPanel>
+                </WrapPanel>
                 <TextBlock x:Name="NowPlayingTitle" Classes="subheading"
                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 <Border Height="14" CornerRadius="7" ClipToBounds="True"
@@ -173,8 +151,6 @@
                 </Border>
                 <TextBlock x:Name="NowPlayingText" Classes="caption" TextWrapping="Wrap" />
                 <TextBlock x:Name="DurationText" Classes="caption" TextWrapping="Wrap" />
-                <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="Packaging music does not make distributing it permissible." />
               </StackPanel>
             </Border>
           </StackPanel>
@@ -183,29 +159,24 @@
         <Border Grid.Column="1" Classes="section">
           <DockPanel>
             <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Classes="heading" Text="Tracks" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
                   <Button Classes="pill lime" Click="OnAddTracksClick"
                           ToolTip.Tip="Add tracks" AutomationProperties.Name="Add tracks">
                     <TextBlock Classes="icon" Text="&#x2b;" />
                   </Button>
-                  <Button Classes="pill amber" Click="OnMoveUpClick"
+                  <Button Classes="pill blue" Click="OnMoveUpClick"
                           ToolTip.Tip="Move up" AutomationProperties.Name="Move up">
                     <TextBlock Classes="icon" Text="&#xf062;" />
                   </Button>
-                  <Button Classes="pill amber" Click="OnMoveDownClick"
+                  <Button Classes="pill sky" Click="OnMoveDownClick"
                           ToolTip.Tip="Move down" AutomationProperties.Name="Move down">
                     <TextBlock Classes="icon" Text="&#xf063;" />
                   </Button>
                   <Button Classes="pill orange" Click="OnRemoveTrackClick"
                           ToolTip.Tip="Remove track" AutomationProperties.Name="Remove track">
-                    <TextBlock Classes="icon" Text="&#xf1f8;" />
+                    <TextBlock Classes="icon" Text="&#xf00d;" />
                   </Button>
-                </StackPanel>
-              </Grid>
-              <TextBlock Classes="caption" TextWrapping="Wrap"
-                         Text="A transition belongs to the track it leads into, so it stays with that track through a reorder. Track 1's is the loop back to the start, played when the tape reaches the end." />
+              </WrapPanel>
             </StackPanel>
             <ListBox x:Name="TrackList" SelectionChanged="OnTrackSelected">
               <ListBox.ItemTemplate>
@@ -226,7 +197,7 @@
                 <TextBox x:Name="TitleBox" TextChanged="OnMetadataChanged" />
                 <TextBlock Classes="caption" Text="Description" />
                 <TextBox x:Name="DescriptionBox" Classes="prose" AcceptsReturn="True" Height="88" TextChanged="OnMetadataChanged" />
-                <TextBlock Classes="caption" Text="Source URL (Link)" />
+                <TextBlock Classes="caption" Text="Link" />
                 <TextBox x:Name="SourceBox" TextChanged="OnMetadataChanged" />
                 <TextBlock Classes="caption" Text="License" />
                 <TextBox x:Name="LicenseBox" TextChanged="OnMetadataChanged" />
@@ -240,7 +211,7 @@
                     <TextBox x:Name="SideBBox" TextChanged="OnMetadataChanged" />
                   </StackPanel>
                 </Grid>
-                <TextBlock Classes="caption" Text="Side B starting track (blank = all on A)" />
+                <TextBlock Classes="caption" Text="Side B starts at track" />
                 <TextBox x:Name="SideBStartBox" TextChanged="OnMetadataChanged" />
               </StackPanel>
             </Border>
@@ -248,8 +219,7 @@
               <StackPanel Spacing="8">
                 <TextBlock Classes="heading" Text="Appearance" />
                 <TextBlock Classes="caption" Text="Font" />
-                <ComboBox x:Name="FontBox" SelectionChanged="OnFontChanged"
-                          ToolTip.Tip="Cousine, Roboto, Rock Salt and Fixedsys are bundled and play in the games. The rest are the standard Logarktos fonts: set by name here and on the insert, shown as Roboto by a game that does not have them." />
+                <ComboBox x:Name="FontBox" SelectionChanged="OnFontChanged" HorizontalAlignment="Stretch" />
                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                   <StackPanel>
                     <TextBlock Classes="caption" Text="Tape color" />
@@ -267,7 +237,7 @@
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
                   <Button Classes="pill amber" Click="OnFrontArtClick"
                           HorizontalAlignment="Stretch"
-                          ToolTip.Tip="Choose the picture for the front of the jewel case">
+                          ToolTip.Tip="Front picture">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <TextBlock Classes="icon" Text="&#xf03e;" />
                       <TextBlock Text="Front" VerticalAlignment="Center" />
@@ -275,7 +245,7 @@
                   </Button>
                   <Button Grid.Column="1" Classes="pill amber" Click="OnBackArtClick"
                           HorizontalAlignment="Stretch"
-                          ToolTip.Tip="Choose the picture for the back of the jewel case">
+                          ToolTip.Tip="Back picture">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <TextBlock Classes="icon" Text="&#xf03e;" />
                       <TextBlock Text="Back" VerticalAlignment="Center" />
@@ -305,39 +275,37 @@
                   <Button Grid.Column="1" Classes="pill amber" Click="OnSetAudioFileClick">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <TextBlock Classes="icon" Text="&#xf001;" />
-                      <TextBlock Text="Set audio file…" VerticalAlignment="Center" />
+                      <TextBlock Text="Audio" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
-                  <Button x:Name="AudioOpenButton" Grid.Column="2" Classes="pill amber"
+                  <Button x:Name="AudioOpenButton" Grid.Column="2" Classes="pill green"
                           Click="OnOpenTrackAudioClick"
-                          ToolTip.Tip="Open the audio file with its default application"
+                          ToolTip.Tip="Open audio file"
                           AutomationProperties.Name="Open audio file"
                           IsEnabled="False">
                     <TextBlock Classes="icon" Text="&#xf144;" />
                   </Button>
                   <Button x:Name="AudioFolderButton" Grid.Column="3" Classes="pill amber"
                           Click="OnOpenTrackAudioFolderClick"
-                          ToolTip.Tip="Open the audio file's folder in the default file manager"
+                          ToolTip.Tip="Open folder"
                           AutomationProperties.Name="Open audio file folder"
                           IsEnabled="False">
                     <TextBlock Classes="icon" Text="&#xf07c;" />
                   </Button>
                 </Grid>
                 <CheckBox x:Name="TrackMidiBox"
-                          Content="Keep as MIDI (a few kilobytes, played by the kac-piano-1 piano)"
-                          ToolTip.Tip="Untick to render this MIDI file with the same piano and pack it as audio"
+                          Content="Keep as MIDI"
                           IsVisible="False"
                           IsCheckedChanged="OnTrackMidiChanged" />
                 <CheckBox x:Name="TrackLoopBox"
-                          Content="Play this track twice before moving on"
+                          Content="Play twice"
                           IsCheckedChanged="OnTrackLoopChanged" />
-                <TextBlock Classes="caption" Text="Transition into this track" />
+                <TextBlock Classes="caption" Text="Transition in" />
                 <TextBlock x:Name="TransitionHintText" Classes="caption" TextWrapping="Wrap" />
                 <ComboBox x:Name="TransitionKindBox" SelectionChanged="OnTransitionChanged" />
-                <TextBlock Classes="caption" Text="Duration in seconds" />
+                <TextBlock Classes="caption" Text="Seconds" />
                 <TextBox x:Name="TransitionDurationBox" TextChanged="OnTransitionDurationChanged" />
                 <Button Classes="pill lime" Click="OnSideBHereClick"
-                        ToolTip.Tip="Make this track the first track on side B"
                         AutomationProperties.Name="This track starts side B">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Classes="icon" Text="&#xf024;" />

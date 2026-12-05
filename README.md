@@ -55,6 +55,8 @@ Those identifiers, font files and measurements are shared with Running Wild so a
 
 Print **Print insert** for a Typst PDF at actual size, with crop marks, folds, spine, safe areas, J-card and the two cassette labels.
 
+The top bar is icons named in their tooltips, in the site's three zones: Open (amber) and Import Markdown (orange) on the left; Save (lime), Save locked copy (violet) and Print insert (pink) in the centre; New mix (emerald) on the right. It is a copy of CompanionKit's `TopBar` in `Views/TopBar.cs`, because a plain clone builds without the kit; keep the two the same. The window explains nothing on screen, and the status bar appears only when an action has something to say.
+
 ---
 
 ## Duration and transitions
