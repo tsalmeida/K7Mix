@@ -7,23 +7,30 @@ namespace K7Mix.Core;
 /// <summary>
 /// Plays a mix through NAudio. The transport (skip, sides, transitions) lives in
 /// <see cref="MixTransport"/> so games can use the same rules without Avalonia.
-/// Audio follows the transport: a track file is opened when that track becomes
-/// current, including automatic advances.
+/// The audio callback drives the transport: it renders up to the next boundary,
+/// advances the playhead by exactly the samples it wrote, and re-arms the decks
+/// right there, so a loop's repeat and a gapless boundary land on the sample. A
+/// timer only tells the window that something changed.
 /// </summary>
 public sealed class MixPlayer : IDisposable
 {
+    // Gains are applied per chunk; a short chunk keeps a crossfade's ramp smooth.
+    private const int MaxChunkFrames = 512;
+
     private readonly MixDocument _mix;
     private readonly MixTransport _transport;
     private readonly object _gate = new();
     private WaveOutEvent? _output;
     private MixingSampleProvider? _mixer;
-    private VolumeSampleProvider? _outgoing;
-    private VolumeSampleProvider? _incoming;
-    private IDisposable? _outgoingReader;
-    private IDisposable? _incomingReader;
+    private Deck? _outgoing;
+    private Deck? _incoming;
     private int _armedTrack = -1;
+    private bool _wasTransitioning;
+    private TimeSpan _lastPosition;
+    private long _framesRendered;
+    private long _ticksIssued;
     private readonly System.Timers.Timer _clock;
-    private DateTime _lastTick;
+    private (int Track, bool Transitioning, bool Repeat, TransportState State) _notified;
     private bool _disposed;
 
     public MixPlayer(MixDocument mix)
@@ -48,9 +55,8 @@ public sealed class MixPlayer : IDisposable
                 try
                 {
                     EnsureOutput();
-                    ArmCurrent(force: _outgoing is null);
+                    if (_outgoing is null) ArmCurrent();
                     _output?.Play();
-                    _lastTick = DateTime.UtcNow;
                     _clock.Start();
                     LastError = null;
                 }
@@ -58,7 +64,7 @@ public sealed class MixPlayer : IDisposable
                 {
                     LastError = ex.Message;
                     _transport.Stop();
-                    CloseReaders();
+                    CloseDecks();
                 }
             }
             else
@@ -66,6 +72,7 @@ public sealed class MixPlayer : IDisposable
                 _output?.Pause();
                 _clock.Stop();
             }
+            Remember();
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -77,50 +84,33 @@ public sealed class MixPlayer : IDisposable
             _clock.Stop();
             _transport.Stop();
             try { _output?.Stop(); } catch { /* ignore */ }
-            CloseReaders();
+            CloseDecks();
             _armedTrack = -1;
+            _wasTransitioning = false;
+            Remember();
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public bool Next()
-    {
-        bool started;
-        lock (_gate)
-        {
-            started = _transport.Next();
-            if (started)
-            {
-                try
-                {
-                    if (_transport.IsTransitioning) ArmIncoming();
-                    else ArmCurrent(force: true);
-                    ApplyGains();
-                    LastError = null;
-                }
-                catch (Exception ex) { LastError = ex.Message; }
-            }
-        }
-        if (started) Changed?.Invoke(this, EventArgs.Empty);
-        return started;
-    }
+    public bool Next() => Request(() => _transport.Next());
 
-    public bool RequestCodename(string codename)
+    public bool RequestCodename(string codename) => Request(() => _transport.RequestCodename(codename));
+
+    private bool Request(Func<bool> start)
     {
         bool started;
         lock (_gate)
         {
-            started = _transport.RequestCodename(codename);
+            started = start();
             if (started)
             {
                 try
                 {
-                    if (_transport.IsTransitioning) ArmIncoming();
-                    else ArmCurrent(force: true);
-                    ApplyGains();
+                    SyncDecks();
                     LastError = null;
                 }
                 catch (Exception ex) { LastError = ex.Message; }
+                Remember();
             }
         }
         if (started) Changed?.Invoke(this, EventArgs.Empty);
@@ -141,74 +131,155 @@ public sealed class MixPlayer : IDisposable
         }
     }
 
+    /// <summary>Tells the window when the track, transition or repeat changed.</summary>
     private void Tick()
+    {
+        bool changed;
+        lock (_gate)
+        {
+            changed = Snapshot() != _notified;
+            if (changed) Remember();
+        }
+        if (changed) Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private (int, bool, bool, TransportState) Snapshot() =>
+        (_transport.CurrentTrackIndex, _transport.IsTransitioning, _transport.OnLoopRepeat, _transport.State);
+
+    private void Remember() => _notified = Snapshot();
+
+    /// <summary>Called on the audio thread for every buffer the device asks for.</summary>
+    private int Render(float[] buffer, int offset, int count)
     {
         lock (_gate)
         {
-            if (!_transport.IsPlaying) return;
-            var now = DateTime.UtcNow;
-            var delta = now - _lastTick;
-            _lastTick = now;
-            var previous = _transport.CurrentTrackIndex;
-            var wasTransitioning = _transport.IsTransitioning;
-            _transport.Advance(delta);
-            if (_transport.State == TransportState.Stopped)
+            var channels = PlaybackProfile.Channels;
+            var rate = PlaybackProfile.SampleRate;
+            if (_mixer is null || !_transport.IsPlaying)
             {
-                _clock.Stop();
-                try { _output?.Stop(); } catch { /* ignore */ }
-                CloseReaders();
-                _armedTrack = -1;
-                Changed?.Invoke(this, EventArgs.Empty);
-                return;
+                Array.Clear(buffer, offset, count);
+                return count;
             }
 
-            try
+            var frames = count / channels;
+            var done = 0;
+            while (done < frames)
             {
-                if (_transport.IsTransitioning)
-                    ArmIncoming();
-                else if (wasTransitioning)
-                    PromoteIncoming();
-                else
-                    ArmCurrent(force: false);
+                var until = _transport.UntilNextBoundary;
+                // Counted from the start in whole frames: the playhead's ticks are
+                // truncated, and rounding the remainder alone lands one frame late.
+                var untilFrames = until == TimeSpan.MaxValue
+                    ? long.MaxValue
+                    : (long)Math.Ceiling((_ticksIssued + until.Ticks) * (double)rate / TimeSpan.TicksPerSecond) - _framesRendered;
+                var n = (int)Math.Clamp(untilFrames, 1, Math.Min(frames - done, MaxChunkFrames));
+
                 ApplyGains();
-            }
-            catch (Exception ex)
-            {
-                LastError = ex.Message;
-            }
+                _mixer.Read(buffer, offset + done * channels, n * channels);
+                done += n;
 
-            if (previous != _transport.CurrentTrackIndex ||
-                wasTransitioning != _transport.IsTransitioning)
-                Changed?.Invoke(this, EventArgs.Empty);
+                // Advance by exactly the samples written, carrying the rounding so
+                // the playhead never drifts from the audio.
+                _framesRendered += n;
+                var ticks = _framesRendered * TimeSpan.TicksPerSecond / rate;
+                _transport.Advance(TimeSpan.FromTicks(ticks - _ticksIssued));
+                _ticksIssued = ticks;
+
+                try { SyncDecks(); }
+                catch (Exception ex) { LastError = ex.Message; }
+                if (!_transport.IsPlaying)
+                {
+                    Array.Clear(buffer, offset + done * channels, (frames - done) * channels);
+                    break;
+                }
+            }
+            if (count > frames * channels) Array.Clear(buffer, offset + frames * channels, count - frames * channels);
+            return count;
         }
     }
 
-    private void EnsureOutput()
+    /// <summary>
+    /// Puts the decks where the transport says playback is: the incoming track
+    /// sounding under a crossfade, the crossfaded track taking over, a new track
+    /// arriving, or the same track starting again (a loop's repeat, or a one-track
+    /// tape coming back round).
+    /// </summary>
+    private void SyncDecks()
     {
-        if (_output is not null && _mixer is not null) return;
-        _mixer = new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(
+        var index = _transport.CurrentTrackIndex;
+        var position = _transport.PositionOnTrack;
+        if (_transport.IsTransitioning)
+        {
+            if (_transport.IncomingSounds) ArmIncoming();
+        }
+        else if (_wasTransitioning && _incoming is not null)
+            PromoteIncoming();
+        else if (index != _armedTrack || _outgoing is null)
+            ArmCurrent();
+        else if (position < _lastPosition)
+            RestartCurrent();
+        _wasTransitioning = _transport.IsTransitioning;
+        _lastPosition = position;
+        ApplyGains();
+    }
+
+    private void EnsureMixer()
+    {
+        _mixer ??= new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(
             PlaybackProfile.SampleRate, PlaybackProfile.Channels))
         {
             ReadFully = true,
         };
-        _output?.Dispose();
-        _output = new WaveOutEvent { DesiredLatency = 100 };
-        _output.Init(_mixer.ToWaveProvider16());
     }
 
-    private void ArmCurrent(bool force)
+    /// <summary>Starts playback with no sound device, for rendering in tests.</summary>
+    internal void StartOffline()
     {
-        var index = _transport.CurrentTrackIndex;
-        if (!force && _armedTrack == index && _outgoing is not null) return;
-        CloseReaders();
+        lock (_gate)
+        {
+            _transport.PlayPause();
+            EnsureMixer();
+            ArmCurrent();
+        }
+    }
+
+    /// <summary>Renders the next interleaved samples the device would have asked for.</summary>
+    internal int RenderOffline(float[] buffer) => Render(buffer, 0, buffer.Length);
+
+    private void EnsureOutput()
+    {
+        if (_output is not null && _mixer is not null) return;
+        EnsureMixer();
+        _output?.Dispose();
+        _output = new WaveOutEvent { DesiredLatency = 100 };
+        _output.Init(new TapeSampleProvider(_mixer!.WaveFormat, Render).ToWaveProvider16());
+    }
+
+    private void ArmCurrent()
+    {
+        CloseDecks();
         var track = _transport.CurrentTrack;
         if (track is null) return;
-        var opened = Open(track);
-        _outgoingReader = opened.Disposable;
-        _outgoing = opened.Provider;
-        _mixer?.AddMixerInput(_outgoing);
-        _armedTrack = index;
+        _outgoing = Open(track);
+        _mixer?.AddMixerInput(_outgoing.Provider);
+        _armedTrack = _transport.CurrentTrackIndex;
+        _lastPosition = _transport.PositionOnTrack;
         ApplyGains();
+    }
+
+    /// <summary>
+    /// Starts the current track again from zero. An audio file is rewound in place;
+    /// the mixer drops a source once it runs dry, so it is added back either way.
+    /// </summary>
+    private void RestartCurrent()
+    {
+        if (_outgoing?.Stream is { CanSeek: true } stream && _mixer is not null)
+        {
+            _mixer.RemoveMixerInput(_outgoing.Provider);
+            stream.Position = 0;
+            _mixer.AddMixerInput(_outgoing.Provider);
+            return;
+        }
+        ArmCurrent();
     }
 
     private void ArmIncoming()
@@ -216,53 +287,45 @@ public sealed class MixPlayer : IDisposable
         var to = _transport.IncomingTrackIndex;
         if (to is null) return;
         if (_incoming is not null) return;
-        var opened = Open(_mix.Tracks[to.Value]);
-        _incomingReader = opened.Disposable;
-        _incoming = opened.Provider;
-        _mixer?.AddMixerInput(_incoming);
+        _incoming = Open(_mix.Tracks[to.Value]);
+        _mixer?.AddMixerInput(_incoming.Provider);
         ApplyGains();
     }
 
     private void PromoteIncoming()
     {
-        if (_incoming is null)
+        if (_outgoing is not null)
         {
-            ArmCurrent(force: true);
-            return;
+            _mixer?.RemoveMixerInput(_outgoing.Provider);
+            _outgoing.Disposable.Dispose();
         }
-        if (_outgoing is not null) _mixer?.RemoveMixerInput(_outgoing);
-        _outgoingReader?.Dispose();
-        _outgoingReader = _incomingReader;
         _outgoing = _incoming;
-        _incomingReader = null;
         _incoming = null;
         _armedTrack = _transport.CurrentTrackIndex;
-        if (_outgoing is not null) _outgoing.Volume = 1;
+        if (_outgoing is not null) _outgoing.Provider.Volume = 1;
     }
 
     private void ApplyGains()
     {
         if (_outgoing is not null)
-            _outgoing.Volume = _transport.IsTransitioning
+            _outgoing.Provider.Volume = _transport.IsTransitioning
                 ? (float)_transport.OutgoingGain()
                 : 1f;
         if (_incoming is not null)
-            _incoming.Volume = (float)_transport.IncomingGain();
+            _incoming.Provider.Volume = (float)_transport.IncomingGain();
     }
 
-    private void CloseReaders()
+    private void CloseDecks()
     {
-        if (_outgoing is not null) _mixer?.RemoveMixerInput(_outgoing);
-        if (_incoming is not null) _mixer?.RemoveMixerInput(_incoming);
-        _outgoingReader?.Dispose();
-        _incomingReader?.Dispose();
-        _outgoingReader = null;
-        _incomingReader = null;
+        if (_outgoing is not null) _mixer?.RemoveMixerInput(_outgoing.Provider);
+        if (_incoming is not null) _mixer?.RemoveMixerInput(_incoming.Provider);
+        _outgoing?.Disposable.Dispose();
+        _incoming?.Disposable.Dispose();
         _outgoing = null;
         _incoming = null;
     }
 
-    private Opened Open(MixTrack track)
+    private Deck Open(MixTrack track)
     {
         var path = track.OriginalSourcePath ?? track.PackagedAudioPath;
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
@@ -272,6 +335,7 @@ public sealed class MixPlayer : IDisposable
         var extension = Path.GetExtension(path).ToLowerInvariant();
         ISampleProvider provider;
         IDisposable disposable;
+        WaveStream? stream = null;
         if (track.IsMidi)
         {
             if (!string.Equals(track.Synth ?? KacPiano.Id, KacPiano.Id, StringComparison.OrdinalIgnoreCase))
@@ -285,12 +349,14 @@ public sealed class MixPlayer : IDisposable
             var vorbis = new VorbisWaveReader(path);
             provider = vorbis.ToSampleProvider();
             disposable = vorbis;
+            stream = vorbis;
         }
         else
         {
             var audio = new AudioFileReader(path);
             provider = audio;
             disposable = audio;
+            stream = audio;
         }
 
         if (provider.WaveFormat.SampleRate != PlaybackProfile.SampleRate)
@@ -307,7 +373,7 @@ public sealed class MixPlayer : IDisposable
         {
             Volume = 1,
         };
-        return new Opened(volume, disposable);
+        return new Deck(volume, disposable, stream);
     }
 
     /// <summary>
@@ -337,7 +403,14 @@ public sealed class MixPlayer : IDisposable
         public void Dispose() { }
     }
 
-    private sealed record Opened(VolumeSampleProvider Provider, IDisposable Disposable);
+    /// <summary>One playing track: its gain stage, what to close, and the file to rewind.</summary>
+    private sealed record Deck(VolumeSampleProvider Provider, IDisposable Disposable, WaveStream? Stream);
+
+    private sealed class TapeSampleProvider(WaveFormat format, Func<float[], int, int, int> render) : ISampleProvider
+    {
+        public WaveFormat WaveFormat { get; } = format;
+        public int Read(float[] buffer, int offset, int count) => render(buffer, offset, count);
+    }
 
     /// <summary>
     /// MixingSampleProvider requires WaveFormat.Equals; NVorbis/NAudio often

@@ -267,6 +267,35 @@ public sealed class MixTransport
 
     public int? IncomingTrackIndex => _inTransition ? _transitionTo : null;
 
+    /// <summary>
+    /// Whether the incoming track is already sounding: only during a crossfade. A
+    /// fade-out or silence starts the incoming track from zero once it completes.
+    /// </summary>
+    public bool IncomingSounds => _inTransition && _activeTransition.Kind == TransitionKind.Crossfade;
+
+    /// <summary>
+    /// Time until the playhead next crosses something the audio must act on: the
+    /// end of a transition, the repeat of a looping track, the automatic start of
+    /// the next transition, or the end of the track. A player renders up to this
+    /// point, advances, and then re-arms its decks, so every boundary lands on the
+    /// exact sample instead of on the next tick of a clock.
+    /// </summary>
+    public TimeSpan UntilNextBoundary
+    {
+        get
+        {
+            if (_state != TransportState.Playing || !HasTracks) return TimeSpan.MaxValue;
+            if (_inTransition)
+                return Max(_activeTransition.Duration - _transitionElapsed, TimeSpan.Zero);
+            var track = _mix.Tracks[_index];
+            var remaining = Max(track.Duration - _positionOnTrack, TimeSpan.Zero);
+            if (track.Loop && !_loopPlayed) return remaining;
+            var to = _mix.NextIndex(_index);
+            var untilAuto = AutomaticStartOffset(track, _mix.Tracks[to].TransitionIn) - _positionOnTrack;
+            return untilAuto >= TimeSpan.Zero && untilAuto < remaining ? untilAuto : remaining;
+        }
+    }
+
     private void BeginTransition(int from, int to, TrackTransition transition, bool automatic)
     {
         _transitionFrom = from;
