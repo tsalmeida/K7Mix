@@ -14,9 +14,11 @@
     <ApplicationTitle>K7 Mix</ApplicationTitle>
     <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
-    <!-- The manifest is read by reflection (System.Text.Json), which a trimmed app loses. -->
-    <MtouchLink>None</MtouchLink>
+    <!-- Ahead-of-time compiling the whole framework untrimmed ran past 30 minutes on the
+         runner. Partial trimming cuts only the framework; our assemblies stay whole, and
+         the manifest (System.Text.Json by reflection) is switched back on explicitly. -->
     <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 
   <ItemGroup>
