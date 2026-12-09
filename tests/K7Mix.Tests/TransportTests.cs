@@ -156,6 +156,58 @@ public class TransportTests
     }
 
     [Fact]
+    public void Looping_the_track_repeats_it_for_ever_until_the_listener_moves_on()
+    {
+        var mix = Mix(2, TimeSpan.FromSeconds(10));
+        var t = new MixTransport(mix) { Repeat = RepeatMode.Track };
+        t.PlayPause();
+        for (var pass = 0; pass < 5; pass++)
+        {
+            t.Advance(TimeSpan.FromSeconds(10));
+            Assert.Equal(0, t.CurrentTrackIndex);
+            Assert.False(t.IsTransitioning);
+        }
+        Assert.Equal(0, t.PositionOnTrack.TotalSeconds, 3);
+        t.Advance(TimeSpan.FromSeconds(4));
+        Assert.Equal(4, t.PositionOnTrack.TotalSeconds, 3);
+        Assert.Equal(TimeSpan.FromSeconds(6), t.UntilNextBoundary);
+
+        Assert.True(t.Next());
+        Assert.Equal(1, t.CurrentTrackIndex);
+        t.Advance(TimeSpan.FromSeconds(25));
+        Assert.Equal(1, t.CurrentTrackIndex);
+    }
+
+    [Fact]
+    public void With_the_loop_off_the_tape_stops_after_its_last_track()
+    {
+        var mix = Mix(2, TimeSpan.FromSeconds(10));
+        mix.Tracks[0].TransitionIn = new TrackTransition(TransitionKind.Crossfade, TimeSpan.FromSeconds(2));
+        var t = new MixTransport(mix) { Repeat = RepeatMode.Off };
+        t.PlayPause();
+        t.Advance(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, t.CurrentTrackIndex);
+        t.Advance(TimeSpan.FromSeconds(9));
+        Assert.True(t.IsPlaying);
+        Assert.Equal(TimeSpan.FromSeconds(1), t.UntilNextBoundary);
+        t.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(TransportState.Stopped, t.State);
+        Assert.False(t.IsTransitioning);
+    }
+
+    [Fact]
+    public void With_the_loop_on_the_tape_wraps_as_it_always_did()
+    {
+        var mix = Mix(2, TimeSpan.FromSeconds(10));
+        var t = new MixTransport(mix);
+        Assert.Equal(RepeatMode.Tape, t.Repeat);
+        t.PlayPause();
+        t.Advance(TimeSpan.FromSeconds(20));
+        Assert.True(t.IsPlaying);
+        Assert.Equal(0, t.CurrentTrackIndex);
+    }
+
+    [Fact]
     public void The_progress_span_covers_both_passes_of_a_looping_track()
     {
         var mix = Mix(2, TimeSpan.FromSeconds(10));

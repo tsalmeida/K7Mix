@@ -7,6 +7,17 @@ public enum TransportState
     Paused,
 }
 
+/// <summary>What the listener asked the player to do when a track or the tape ends.</summary>
+public enum RepeatMode
+{
+    /// <summary>The tape loops back to its first track. The default, and the only behaviour of the games.</summary>
+    Tape,
+    /// <summary>The track that is playing starts again, seamlessly, until the listener moves on.</summary>
+    Track,
+    /// <summary>Playback stops after the last track.</summary>
+    Off,
+}
+
 /// <summary>
 /// Playback clock for a mix. Independent of any UI. Skip always honours the
 /// configured transition and cannot be disabled. Further skip requests while a
@@ -42,6 +53,11 @@ public sealed class MixTransport
     }
 
     public TransportState State => _state;
+
+    /// <summary>The listener's loop setting. Authored <see cref="MixTrack.Loop"/> repeats still apply in every mode.</summary>
+    public RepeatMode Repeat { get; set; } = RepeatMode.Tape;
+
+    private bool IsLastTrack => _mix.NextIndex(_index) <= _index;
     public bool IsPlaying => _state == TransportState.Playing;
     public bool IsTransitioning => _inTransition;
     public int CurrentTrackIndex => _index;
@@ -196,6 +212,20 @@ public sealed class MixTransport
         // growing larger than the delta that came in.
         var remaining = Max(track.Duration - _positionOnTrack, TimeSpan.Zero);
 
+        // The listener's own loop of one track: the same seamless return to zero as an
+        // authored repeat, with no end to it.
+        if (Repeat == RepeatMode.Track)
+        {
+            if (delta < remaining)
+            {
+                _positionOnTrack += delta;
+                return TimeSpan.Zero;
+            }
+            _loopPlayed = true;
+            _positionOnTrack = TimeSpan.Zero;
+            return delta - remaining;
+        }
+
         // A looping track takes its repeat before any boundary is considered. The
         // repeat is seamless, so there is no transition to start early and nothing
         // to hand over to: the playhead simply returns to zero.
@@ -209,6 +239,19 @@ public sealed class MixTransport
             _loopPlayed = true;
             _positionOnTrack = TimeSpan.Zero;
             return delta - remaining;
+        }
+
+        // With the loop off, the last track is the end of the tape: no transition is
+        // started for the loop back, and playback stops where the track ends.
+        if (Repeat == RepeatMode.Off && IsLastTrack && !(track.Loop && !_loopPlayed))
+        {
+            if (delta < remaining)
+            {
+                _positionOnTrack += delta;
+                return TimeSpan.Zero;
+            }
+            Stop();
+            return TimeSpan.Zero;
         }
 
         // The boundary leaving this track is owned by whichever track comes next,
@@ -290,6 +333,8 @@ public sealed class MixTransport
             var track = _mix.Tracks[_index];
             var remaining = Max(track.Duration - _positionOnTrack, TimeSpan.Zero);
             if (track.Loop && !_loopPlayed) return remaining;
+            if (Repeat == RepeatMode.Track) return remaining;
+            if (Repeat == RepeatMode.Off && IsLastTrack) return remaining;
             var to = _mix.NextIndex(_index);
             var untilAuto = AutomaticStartOffset(track, _mix.Tracks[to].TransitionIn) - _positionOnTrack;
             return untilAuto >= TimeSpan.Zero && untilAuto < remaining ? untilAuto : remaining;

@@ -13,11 +13,11 @@ When Next is pressed, K7 Mix (and any compatible player, including Running Wild 
 
 While a transition is running, further Next requests are **ignored**, not queued. Play/Pause and Stop remain available. If Next is pressed during an automatic end-of-track transition, that transition is allowed to finish; it is not restarted.
 
-Listener controls in the first version: Play/Pause, Stop, Next. No Previous, no seeking, no direct track selection.
+Listener controls in the first version: Play/Pause, Stop, Next and the loop button (see `looping.md`). No Previous, no seeking, no direct track selection.
 
 ## The end of the tape
 
-After the final track the tape **loops back to the first**, crossing the first track's own transition. Playback does not stop and does not need to be restarted. Next on the last track takes the same boundary, so it wraps rather than being ignored.
+By default, after the final track the tape **loops back to the first**, crossing the first track's own transition. Playback does not stop and does not need to be restarted. Next on the last track takes the same boundary, so it wraps rather than being ignored. The listener can instead choose *no loop* (the tape stops after the last track) or *loop this track*; see `looping.md`.
 
 ## Looping tracks
 

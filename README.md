@@ -63,7 +63,9 @@ The top bar is icons named in their tooltips, in the site's three zones: Open (a
 
 Preferred maximum 90 minutes, hard maximum 120 minutes, for the whole mix. Exceeding 90 minutes is a non-blocking notice; exceeding 120 minutes blocks export. The limits never change audio quality.
 
-Each boundary is `none`, `crossfade Ds`, `fadeout Ds` or `silence Ds`. Skip always honours that boundary, including a zero-duration `none`. Further skip requests while a transition is running are ignored. Play/Pause and Stop remain available. After the last track, playback ends. There is no Previous, seeking, or direct track selection, and no way to disable transition-honouring skip.
+Each boundary is `none`, `crossfade Ds`, `fadeout Ds` or `silence Ds`. Skip always honours that boundary, including a zero-duration `none`. Further skip requests while a transition is running are ignored. Play/Pause and Stop remain available. There is no Previous, seeking, or direct track selection, and no way to disable transition-honouring skip.
+
+**Looping** takes three forms, all seamless to the sample: a track marked `loop` plays twice; the listener's loop button beside Play, Stop and Next cycles *loop the tape* (the default: after the last track the tape comes back to the first), *loop this track*, and *no loop* (stop after the last track). See `documents/formats/looping.md`.
 
 ---
 
@@ -99,6 +101,7 @@ Requirements: [.NET 9 SDK](https://dotnet.microsoft.com/download). Encoding pack
 | --- | --- |
 | `src/K7Mix.Core` | Format, Markdown import, encoding, transport — no Avalonia |
 | `src/K7Mix` | Companion UI |
+| `src/K7Mix.Ios` | iPhone player: lists and plays `.k7m` files (built unsigned by GitHub, see `documents/iphone.md`) |
 | `native/k7m_playback.h` | C surface Running Wild should grow toward |
 | `documents/formats/` | Markdown contract and `.k7m` container, versioned separately |
 | `fixtures/` | Representative Tekhnexos exports |

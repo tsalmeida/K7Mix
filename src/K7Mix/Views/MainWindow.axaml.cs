@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = AppSettings.Load();
     private MixDocument _mix = new();
     private MixPlayer? _player;
+    private RepeatMode _repeat = RepeatMode.Tape;
     private string? _packagePath;
     private int _suppressDepth;
     private string? _extractFolder;
@@ -116,6 +117,7 @@ public partial class MainWindow : Window
         }
         UpdateStatus();
         BindSelectedTrack();
+        ShowRepeat();
         UpdateNowPlaying();
     }
 
@@ -686,9 +688,36 @@ public partial class MainWindow : Window
         UpdateNowPlaying();
     }
 
+    /// <summary>Loop the tape (the default), loop the playing track, or play the tape once.</summary>
+    private void OnRepeatClick(object? sender, RoutedEventArgs e)
+    {
+        _repeat = _repeat switch
+        {
+            RepeatMode.Tape => RepeatMode.Track,
+            RepeatMode.Track => RepeatMode.Off,
+            _ => RepeatMode.Tape,
+        };
+        if (_player is not null) _player.Repeat = _repeat;
+        ShowRepeat();
+    }
+
+    private void ShowRepeat()
+    {
+        var (name, label) = _repeat switch
+        {
+            RepeatMode.Track => ("Loop this track", "1"),
+            RepeatMode.Off => ("No loop", "off"),
+            _ => ("Loop the tape", ""),
+        };
+        ToolTip.SetTip(RepeatButton, name);
+        Avalonia.Automation.AutomationProperties.SetName(RepeatButton, name);
+        RepeatLabel.Text = label;
+        RepeatLabel.IsVisible = label.Length > 0;
+    }
+
     private void EnsurePlayer()
     {
-        _player ??= new MixPlayer(_mix);
+        _player ??= new MixPlayer(_mix) { Repeat = _repeat };
         _player.Changed -= OnPlayerChanged;
         _player.Changed += OnPlayerChanged;
         _tick.Start();

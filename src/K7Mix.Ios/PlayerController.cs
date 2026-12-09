@@ -13,7 +13,7 @@ public sealed class PlayerController : UIViewController, IUITableViewDataSource,
     private readonly UITableView _table = new(CGRect.Empty, UITableViewStyle.Plain);
     private readonly UIActivityIndicatorView _busy = new(UIActivityIndicatorViewStyle.Large);
     private readonly UILabel _message = new() { TextAlignment = UITextAlignment.Center, Lines = 0 };
-    private UIBarButtonItem? _playPause;
+    private RepeatMode _repeat = RepeatMode.Tape;
     private MixDocument? _mix;
     private MixPlayer? _player;
     private NSObject? _interruption;
@@ -49,10 +49,7 @@ public sealed class PlayerController : UIViewController, IUITableViewDataSource,
         _message.Hidden = true;
         View.AddSubview(_message);
 
-        _playPause = new UIBarButtonItem(UIBarButtonSystemItem.Pause, (_, _) => TogglePlay());
-        var next = new UIBarButtonItem(UIBarButtonSystemItem.FastForward, (_, _) => _player?.Next());
-        var space = new UIBarButtonItem(UIBarButtonSystemItem.FlexibleSpace);
-        SetToolbarItems([space, _playPause, space, next, space], false);
+        BuildToolbar();
 
         Task.Run(Open);
     }
@@ -77,7 +74,7 @@ public sealed class PlayerController : UIViewController, IUITableViewDataSource,
             if (Directory.Exists(Library.Scratch)) Directory.Delete(Library.Scratch, true);
             var mix = K7mPackage.Load(_path, _scratch);
             if (mix.Tracks.Count == 0) throw new MixValidationException("This tape has no tracks.");
-            var player = new MixPlayer(mix, () => new AudioQueueOutput());
+            var player = new MixPlayer(mix, () => new AudioQueueOutput()) { Repeat = _repeat };
             player.Changed += (_, _) => InvokeOnMainThread(Refresh);
             InvokeOnMainThread(() => Opened(mix, player));
         }
@@ -122,6 +119,40 @@ public sealed class PlayerController : UIViewController, IUITableViewDataSource,
         if (player.LastError is { } error) Failed(error);
     }
 
+    /// <summary>Play or pause, next, and loop: the tape (default), the track, or none.</summary>
+    private void BuildToolbar()
+    {
+        var playing = _player?.Transport.IsPlaying == true;
+        var playPause = new UIBarButtonItem(
+            playing ? UIBarButtonSystemItem.Pause : UIBarButtonSystemItem.Play, (_, _) => TogglePlay());
+        var next = new UIBarButtonItem(UIBarButtonSystemItem.FastForward, (_, _) => _player?.Next());
+        var symbol = _repeat == RepeatMode.Track ? "repeat.1" : "repeat";
+        var loop = new UIBarButtonItem(UIImage.GetSystemImage(symbol), UIBarButtonItemStyle.Plain, (_, _) => CycleRepeat())
+        {
+            TintColor = _repeat == RepeatMode.Off ? UIColor.SystemGray : null,
+            AccessibilityLabel = _repeat switch
+            {
+                RepeatMode.Track => "Loop this track",
+                RepeatMode.Off => "No loop",
+                _ => "Loop the tape",
+            },
+        };
+        var space = new UIBarButtonItem(UIBarButtonSystemItem.FlexibleSpace);
+        SetToolbarItems([space, playPause, space, next, space, loop, space], false);
+    }
+
+    private void CycleRepeat()
+    {
+        _repeat = _repeat switch
+        {
+            RepeatMode.Tape => RepeatMode.Track,
+            RepeatMode.Track => RepeatMode.Off,
+            _ => RepeatMode.Tape,
+        };
+        if (_player is not null) _player.Repeat = _repeat;
+        BuildToolbar();
+    }
+
     private void Failed(string message)
     {
         _busy.StopAnimating();
@@ -140,16 +171,7 @@ public sealed class PlayerController : UIViewController, IUITableViewDataSource,
     private void Refresh()
     {
         if (_player is null || _mix is null) return;
-        if (_playPause is not null)
-        {
-            var icon = _player.Transport.IsPlaying ? UIBarButtonSystemItem.Pause : UIBarButtonSystemItem.Play;
-            var items = ToolbarItems!.ToArray();
-            var replacement = new UIBarButtonItem(icon, (_, _) => TogglePlay());
-            for (var i = 0; i < items.Length; i++)
-                if (ReferenceEquals(items[i], _playPause)) items[i] = replacement;
-            _playPause = replacement;
-            SetToolbarItems(items, false);
-        }
+        BuildToolbar();
         _table.ReloadData();
         UpdateNowPlaying();
     }

@@ -133,6 +133,13 @@
                           ToolTip.Tip="Next track" AutomationProperties.Name="Next track">
                     <TextBlock Classes="icon" Text="&#xf051;" />
                   </Button>
+                  <Button x:Name="RepeatButton" Classes="pill cyan" Click="OnRepeatClick"
+                          ToolTip.Tip="Loop the tape" AutomationProperties.Name="Loop the tape">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Classes="icon" Text="&#xf363;" />
+                      <TextBlock x:Name="RepeatLabel" IsVisible="False" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
                 </WrapPanel>
                 <TextBlock x:Name="NowPlayingTitle" Classes="subheading"
                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />

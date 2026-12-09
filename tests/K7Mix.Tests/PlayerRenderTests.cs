@@ -49,6 +49,29 @@ public class PlayerRenderTests : IDisposable
     }
 
     [Fact]
+    public void Looping_the_track_from_the_player_repeats_it_on_the_exact_sample()
+    {
+        var a = Constant("a.wav", 0.5f, 4410);
+        var b = Constant("b.wav", -0.25f, 4410);
+        var mix = new MixDocument { Title = "Test" };
+        mix.Tracks.Add(new MixTrack { Title = "A", Duration = TimeSpan.FromSeconds(0.1), OriginalSourcePath = a });
+        mix.Tracks.Add(new MixTrack { Title = "B", Duration = TimeSpan.FromSeconds(0.1), OriginalSourcePath = b });
+
+        using var player = new MixPlayer(mix) { Repeat = RepeatMode.Track };
+        player.StartOffline();
+        var left = new List<float>();
+        var buffer = new float[2 * 1001];
+        while (left.Count < 4410 * 5)
+        {
+            player.RenderOffline(buffer);
+            for (var i = 0; i < buffer.Length; i += 2) left.Add(buffer[i]);
+        }
+
+        for (var i = 0; i < 4410 * 5; i++)
+            Assert.True(Math.Abs(left[i] - 0.5f) < 1e-3, $"Sample {i} is {left[i]}: the track did not repeat cleanly.");
+    }
+
+    [Fact]
     public void Tape_comes_back_round_to_the_first_track_without_a_gap()
     {
         var a = Constant("a.wav", 0.5f, 4410);

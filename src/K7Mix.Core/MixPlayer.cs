@@ -108,6 +108,17 @@ public sealed class MixPlayer : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Sets what happens at the end of a track or of the tape. Takes effect at once.</summary>
+    public RepeatMode Repeat
+    {
+        get { lock (_gate) return _transport.Repeat; }
+        set
+        {
+            lock (_gate) _transport.Repeat = value;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public bool Next() => Request(() => _transport.Next());
 
     public bool RequestCodename(string codename) => Request(() => _transport.RequestCodename(codename));
