@@ -25,12 +25,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Select the newest Xcode
+      - name: Select the Xcode the iOS workload was made for
         run: |
-          ls -d /Applications/Xcode*.app
-          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n1)
-          sudo xcode-select -s "$XC/Contents/Developer"
+          sudo xcode-select -s /Applications/Xcode_26.0.1.app/Contents/Developer
           xcodebuild -version
+          ls /Applications/Xcode_26.0.1.app/Contents/Developer/Platforms
 
       - name: Install the iOS workload
         run: dotnet workload install ios
@@ -41,7 +40,6 @@ jobs:
           -r ios-arm64
           -p:EnableCodeSigning=false
           -p:CodesignRequireProvisioningProfile=false
-          -p:ValidateXcodeVersion=false
 
       - name: Package the unsigned .ipa
         run: |
