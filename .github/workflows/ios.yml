@@ -1,0 +1,60 @@
+name: iPhone
+
+# Builds the iPhone player on a GitHub macOS runner and uploads an unsigned
+# K7Mix.ipa. Sideloadly (or AltStore) signs it with your Apple ID when you
+# install it, and again every 7 days on a free account.
+# The repo is public, so these minutes are free.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/K7Mix.Ios/**'
+      - 'src/K7Mix.Core/**'
+      - '.github/workflows/ios.yml'
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Select the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install the iOS workload
+        run: dotnet workload install ios
+
+      - name: Build
+        run: >
+          dotnet build src/K7Mix.Ios/K7Mix.Ios.csproj -c Release
+          -r ios-arm64
+          -p:EnableCodeSigning=false
+          -p:CodesignRequireProvisioningProfile=false
+          -p:ValidateXcodeVersion=false
+
+      - name: Package the unsigned .ipa
+        run: |
+          APP=$(find src/K7Mix.Ios/bin -name "K7Mix.app" -type d | head -n1)
+          echo "app: $APP"
+          test -n "$APP"
+          rm -rf Payload K7Mix.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -r -y K7Mix.ipa Payload > /dev/null
+          ls -la K7Mix.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: K7Mix-ipa
+          path: K7Mix.ipa
+          if-no-files-found: error

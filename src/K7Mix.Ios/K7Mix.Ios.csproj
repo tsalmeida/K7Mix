@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The iPhone player. Builds only on a Mac (the GitHub macOS runner does it, see
+       .github/workflows/ios.yml), so it is deliberately not in K7Mix.slnx. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>K7Mix.Ios</RootNamespace>
+    <AssemblyName>K7Mix</AssemblyName>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationId>com.logarktos.k7mix</ApplicationId>
+    <ApplicationTitle>K7 Mix</ApplicationTitle>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <!-- The manifest is read by reflection (System.Text.Json), which a trimmed app loses. -->
+    <MtouchLink>None</MtouchLink>
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\K7Mix.Core\K7Mix.Core.csproj" />
+  </ItemGroup>
+</Project>

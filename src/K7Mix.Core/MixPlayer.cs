@@ -20,7 +20,8 @@ public sealed class MixPlayer : IDisposable
     private readonly MixDocument _mix;
     private readonly MixTransport _transport;
     private readonly object _gate = new();
-    private WaveOutEvent? _output;
+    private readonly Func<IAudioOutput> _createOutput;
+    private IAudioOutput? _output;
     private MixingSampleProvider? _mixer;
     private Deck? _outgoing;
     private Deck? _incoming;
@@ -39,9 +40,10 @@ public sealed class MixPlayer : IDisposable
     private (int Track, bool Transitioning, bool Repeat, TransportState State) _notified;
     private bool _disposed;
 
-    public MixPlayer(MixDocument mix)
+    public MixPlayer(MixDocument mix, Func<IAudioOutput>? createOutput = null)
     {
         _mix = mix;
+        _createOutput = createOutput ?? (() => new WaveOutAudioOutput());
         _transport = new MixTransport(mix);
         _clock = new System.Timers.Timer(50) { AutoReset = true };
         _clock.Elapsed += (_, _) => Tick();
@@ -334,9 +336,9 @@ public sealed class MixPlayer : IDisposable
         _output?.Dispose();
         // Three buffers over 300 ms: a pause on the audio thread (a collection, the
         // window redrawing the cassette) is absorbed instead of heard.
-        _output = new WaveOutEvent { DesiredLatency = 300, NumberOfBuffers = 3 };
+        _output = _createOutput();
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
-        _output.Init(new TapeSampleProvider(_mixer!.WaveFormat, Render).ToWaveProvider16());
+        _output.Init(new TapeSampleProvider(_mixer!.WaveFormat, Render));
     }
 
     private void ArmCurrent()
