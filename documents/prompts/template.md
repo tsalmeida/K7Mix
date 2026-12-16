@@ -71,7 +71,7 @@ Process **only** database rows whose `datapoint_2` is exactly `Pending`; never a
 In addition to the request below, there might be extra requests stored in:
 
 ```text
-L:\Library\Coding\project-ai-prompts_package.sqlite
+L:\Library\Coding\personal-autarktos_package.sqlite
 ```
 
 Find K7 Mix prompts by querying for `datapoint_1='K7Mix'` or `datapoint_1='K7 Mix'` and `datapoint_2='Pending'`. Finish each prompt properly before marking it `Finished`: implemented, built, installed, committed, and pushed where possible. If a task fails or ends half-done, leave its row `Pending`.
@@ -99,7 +99,7 @@ After editing, stamp **Last rewritten** at the top (the date, and the one-line r
 
 ## After the work
 
-When you have implemented the requested changes, write a brief report of what was done into Autarktos (`L:\Library\Coding\project-ai-prompts_package.sqlite`), in `longtext_2` of the entry this prompt came from. The commit message is fine as that report.
+When you have implemented the requested changes, write a brief report of what was done into Autarktos (`L:\Library\Coding\personal-autarktos_package.sqlite`), in `longtext_2` of the entry this prompt came from. The commit message is fine as that report.
 
 Set `datapoint_4` ("AI Model family that processed it") to exactly one of: GPT, Grok, Claude, Gemini, Other — according to which model family processed this prompt.
 
