@@ -48,6 +48,7 @@ A matching extension is not a promise that the file will import.
 | `.flac` | FLAC via Media Foundation when present |
 | `.ogg` / `.oga` | Ogg Vorbis via NVorbis. Copied without re-encoding when already 44100 Hz stereo |
 | `.mid` / `.midi` | Standard MIDI File, kept as a MIDI track. Untick *Keep as MIDI* to render it with the same piano and encode it as an audio track instead |
+| `.k7s` | A spatial scene (`spatial-audio.md`). Its sounds are packed as mono Ogg Vorbis, 44100 Hz, q5 (`ogg-vorbis-44100-mono-q5`), and the track's audio is its binaural render in this profile |
 
 Not accepted: Opus-in-Ogg, Speex, MP4/AAC as a packaged format, WMA, tracker modules, encrypted files.
 

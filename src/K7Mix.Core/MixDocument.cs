@@ -1,3 +1,5 @@
+using K7Mix.Core.Spatial;
+
 namespace K7Mix.Core;
 
 public sealed class MixAppearance
@@ -70,6 +72,15 @@ public sealed class MixTrack
 
     public bool IsMidi => Kind == TrackKind.Midi;
 
+    /// <summary>
+    /// A spatial track's scene: the sources, their paths, the room. The track is still
+    /// an audio track, and its audio is the scene's binaural render, so any player plays
+    /// it; the scene is there for players that render it themselves.
+    /// </summary>
+    public SpatialScene? Spatial { get; set; }
+
+    public bool IsSpatial => Spatial is not null;
+
     public static bool IsMidiFile(string? path)
     {
         var extension = Path.GetExtension(path ?? "");
@@ -85,7 +96,16 @@ public sealed class MixTrack
     {
         OriginalSourcePath = path;
         SourceExtension = Path.GetExtension(path);
-        if (IsMidiFile(path))
+        Spatial = null;
+        if (SpatialScene.IsSceneFile(path))
+        {
+            Kind = TrackKind.Audio;
+            Synth = null;
+            GainDb = 0;
+            Spatial = SpatialScene.Load(path);
+            Duration = Spatial.Length();
+        }
+        else if (IsMidiFile(path))
         {
             var song = KacPiano.Load(path);
             Kind = TrackKind.Midi;
@@ -223,6 +243,7 @@ public sealed class MixDocument
                 Kind = track.Kind,
                 Synth = track.Synth,
                 GainDb = track.GainDb,
+                Spatial = track.Spatial?.Clone(),
             });
         }
         return copy;

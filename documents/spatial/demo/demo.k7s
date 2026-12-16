@@ -1,0 +1,430 @@
+{
+  "format": "k7m-spatial",
+  "version": 1,
+  "renderer": "k7m-binaural-1",
+  "title": "Spatial demo",
+  "durationSeconds": 50,
+  "gainDb": 6,
+  "doppler": true,
+  "speedOfSound": 343,
+  "room": {
+    "min": [
+      -20,
+      -15,
+      -1.6
+    ],
+    "max": [
+      20,
+      15,
+      8
+    ],
+    "walls": {
+      "all": "curtain",
+      "floor": "wood",
+      "ceiling": "plaster"
+    },
+    "reflectionOrder": 2,
+    "volume": 11520
+  },
+  "sources": [
+    {
+      "id": "cue0",
+      "name": "In front",
+      "audio": "stems/cue0.wav",
+      "start": 0.5,
+      "loop": false,
+      "gainDb": -7,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": 0,
+          "elevation": 0,
+          "distance": 1.5
+        }
+      ]
+    },
+    {
+      "id": "cue1",
+      "name": "On your left",
+      "audio": "stems/cue1.wav",
+      "start": 2.1,
+      "loop": false,
+      "gainDb": -7,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": 90,
+          "elevation": 0,
+          "distance": 1.5
+        }
+      ]
+    },
+    {
+      "id": "cue2",
+      "name": "Behind you",
+      "audio": "stems/cue2.wav",
+      "start": 3.7,
+      "loop": false,
+      "gainDb": -7,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": 180,
+          "elevation": 0,
+          "distance": 1.5
+        }
+      ]
+    },
+    {
+      "id": "cue3",
+      "name": "On your right",
+      "audio": "stems/cue3.wav",
+      "start": 5.300000000000001,
+      "loop": false,
+      "gainDb": -7,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": -90,
+          "elevation": 0,
+          "distance": 1.5
+        }
+      ]
+    },
+    {
+      "id": "cue4",
+      "name": "Above you",
+      "audio": "stems/cue4.wav",
+      "start": 6.9,
+      "loop": false,
+      "gainDb": -7,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": 0,
+          "elevation": 75,
+          "distance": 1.5
+        }
+      ]
+    },
+    {
+      "id": "cue5",
+      "name": "Below you",
+      "audio": "stems/cue5.wav",
+      "start": 8.5,
+      "loop": false,
+      "gainDb": -7,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": 0,
+          "elevation": -60,
+          "distance": 1.5
+        }
+      ]
+    },
+    {
+      "id": "fly",
+      "name": "Fly",
+      "audio": "stems/fly.wav",
+      "start": 10.5,
+      "loop": true,
+      "end": 21,
+      "gainDb": -8,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "smooth",
+      "path": [
+        {
+          "time": 10.5,
+          "azimuth": 0,
+          "elevation": 0,
+          "distance": 0.8
+        },
+        {
+          "time": 13,
+          "azimuth": 180,
+          "elevation": 25,
+          "distance": 0.6
+        },
+        {
+          "time": 15.5,
+          "azimuth": 360,
+          "elevation": -15,
+          "distance": 1
+        },
+        {
+          "time": 18,
+          "azimuth": 540,
+          "elevation": 35,
+          "distance": 0.45
+        },
+        {
+          "time": 21,
+          "azimuth": 720,
+          "elevation": 0,
+          "distance": 1.2
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "name": "Footsteps",
+      "audio": "stems/steps.wav",
+      "start": 21.5,
+      "loop": true,
+      "end": 30,
+      "gainDb": -6,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "smooth",
+      "path": [
+        {
+          "time": 21.5,
+          "position": [
+            8,
+            -5,
+            -1.5
+          ]
+        },
+        {
+          "time": 25.5,
+          "position": [
+            0.5,
+            -1,
+            -1.5
+          ]
+        },
+        {
+          "time": 30,
+          "position": [
+            -7,
+            4,
+            -1.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clap0",
+      "name": "Clap",
+      "audio": "stems/clap.wav",
+      "start": 30.5,
+      "loop": false,
+      "gainDb": -26,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": 90,
+          "elevation": 0,
+          "distance": 0.25
+        }
+      ]
+    },
+    {
+      "id": "clap1",
+      "name": "Clap",
+      "audio": "stems/clap.wav",
+      "start": 31.5,
+      "loop": false,
+      "gainDb": -6,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": -135,
+          "elevation": 0,
+          "distance": 5
+        }
+      ]
+    },
+    {
+      "id": "clap2",
+      "name": "Clap",
+      "audio": "stems/clap.wav",
+      "start": 32.5,
+      "loop": false,
+      "gainDb": -6,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": 45,
+          "elevation": 40,
+          "distance": 2
+        }
+      ]
+    },
+    {
+      "id": "clap3",
+      "name": "Clap",
+      "audio": "stems/clap.wav",
+      "start": 33.5,
+      "loop": false,
+      "gainDb": -6,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": 0,
+          "elevation": 0,
+          "distance": 12
+        }
+      ]
+    },
+    {
+      "id": "clap4",
+      "name": "Clap",
+      "audio": "stems/clap.wav",
+      "start": 34.5,
+      "loop": false,
+      "gainDb": -26,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "azimuth": -90,
+          "elevation": -20,
+          "distance": 0.3
+        }
+      ]
+    },
+    {
+      "id": "flyby",
+      "name": "Fly-by",
+      "audio": "stems/engine.wav",
+      "start": 35.5,
+      "loop": true,
+      "end": 40.5,
+      "gainDb": 0,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 35.5,
+          "position": [
+            19,
+            4,
+            1
+          ]
+        },
+        {
+          "time": 40.5,
+          "position": [
+            -19,
+            4,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bell",
+      "name": "Bell",
+      "audio": "stems/bell.wav",
+      "start": 41.5,
+      "loop": false,
+      "gainDb": 9,
+      "referenceDistance": 1,
+      "minDistance": 0.2,
+      "rolloff": 1,
+      "spreadDegrees": 0,
+      "reverbSendDb": 0,
+      "interpolation": "linear",
+      "path": [
+        {
+          "time": 0,
+          "position": [
+            -14,
+            9,
+            5
+          ]
+        }
+      ]
+    }
+  ],
+  "beds": [
+    {
+      "id": "wind",
+      "name": "Wind",
+      "order": 1,
+      "normalization": "sn3d",
+      "audio": "stems/wind-foa.wav",
+      "gainDb": -14,
+      "start": 0,
+      "loop": true
+    }
+  ]
+}

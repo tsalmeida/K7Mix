@@ -37,6 +37,8 @@ Every packaged audio track uses that profile. Original sources are kept. Unchang
 
 A `.mid` file is kept as a **MIDI track**: the package stores the file itself (a few kilobytes) and names the synth that plays it, `kac-piano-1`, the piano Knife and Card and Running Wild play MIDI with. Audio and MIDI tracks can share a tape. Programs, controllers and pitch bend fall back to the piano, and drums (channel 10) are silent. A tape holds at most 300 MIDI tracks, and they take no tape time. A tape with a MIDI track is format version 3; a tape of audio is still version 2. See `documents/formats/k7m-container.md`.
 
+A `.k7s` file is a **spatial track**: sounds placed around the listener and moved along paths, in a room with reflections and reverb, and Ambisonic beds, rendered binaurally for ordinary stereo headphones with an HRTF (SOFA). The track's audio is that render, so every player plays it; the scene and its sounds travel with it for players that render it themselves. See `documents/formats/spatial-audio.md`; a demo to listen to on headphones is `documents/spatial/demo/Spatial demo (binaural).ogg`.
+
 Import is by decoder, not by extension. See `documents/formats/playback-profile.md`.
 
 ---
@@ -111,7 +113,7 @@ Requirements: [.NET 9 SDK](https://dotnet.microsoft.com/download). Encoding pack
 
 ## Credits
 
-Roboto, Roboto Slab, Roboto Condensed, Roboto Mono and Cousine (SIL Open Font License 1.1); Rock Salt (Apache License 2.0); Fixedsys Excelsior (public domain / CC0); Font Awesome Free 6 (font under the SIL OFL 1.1, icons under CC BY 4.0). Each notice sits beside its font. Audio through [NAudio](https://github.com/naudio/NAudio) and [NVorbis](https://github.com/NVorbis/NVorbis); encoding through `ffmpeg`, printing through [Typst](https://typst.app), both installed separately.
+Roboto, Roboto Slab, Roboto Condensed, Roboto Mono and Cousine (SIL Open Font License 1.1); Rock Salt (Apache License 2.0); Fixedsys Excelsior (public domain / CC0); Font Awesome Free 6 (font under the SIL OFL 1.1, icons under CC BY 4.0). Each notice sits beside its font. Audio through [NAudio](https://github.com/naudio/NAudio) and [NVorbis](https://github.com/NVorbis/NVorbis); SOFA files read with [PureHDF](https://github.com/Apollo3zehn/PureHDF) (MIT); the built-in HRTF is the SADIE II D1 (Neumann KU100) set, University of York (Apache License 2.0, licence in `src/K7Mix.Core/Spatial/Hrtf/`); encoding through `ffmpeg`, printing through [Typst](https://typst.app), both installed separately.
 
 The software is open source; the music you put in a mix is not covered by it. Keep each track's licence, source and attribution with the mix (see `documents/formats/legal.md`).
 

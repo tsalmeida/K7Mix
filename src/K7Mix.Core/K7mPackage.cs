@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using K7Mix.Core.Spatial;
 
 namespace K7Mix.Core;
 
@@ -12,6 +13,8 @@ public static class K7mPackage
     public const string SourceSnapshotName = "source/entry.md";
     public const int CurrentVersion = MixDocument.ManifestVersion;
     public const string MidiDirectory = "midi";
+    public const string SpatialDirectory = "spatial";
+    public const string HrtfDirectory = "hrtf";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -146,9 +149,15 @@ public static class K7mPackage
 
     private static void PackAssets(MixDocument mix, ZipArchive zip, IAudioEncoder encoder)
     {
+        var hrtfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < mix.Tracks.Count; i++)
         {
             var track = mix.Tracks[i];
+            if (track.Spatial is not null)
+            {
+                PackSpatial(track, zip, encoder, hrtfs);
+                continue;
+            }
             var source = track.OriginalSourcePath ?? AbsoluteFrom(null, track.PackagedAudioPath);
             if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
                 throw new MixValidationException($"Track '{track.Title}' has no audio file to package.");
@@ -192,6 +201,96 @@ public static class K7mPackage
             WriteBytes(zip, name, File.ReadAllBytes(track.LicenseDocumentPath));
             mix.LicenseDocuments.Add(name);
         }
+    }
+
+    /// <summary>
+    /// A spatial track: each source as a mono Ogg Vorbis file, each Ambisonic bed as
+    /// one mono file per channel, the HRTF the render used, and the binaural render
+    /// itself as the track's audio. A scene that came from a package is not rendered
+    /// again; its render is the audio already there.
+    /// </summary>
+    private static void PackSpatial(MixTrack track, ZipArchive zip, IAudioEncoder encoder, HashSet<string> hrtfs)
+    {
+        var scene = track.Spatial!;
+        var packed = scene.Clone();
+        var folder = $"{SpatialDirectory}/{track.Id}";
+        for (var s = 0; s < scene.Sources.Count; s++)
+        {
+            var source = scene.Sources[s];
+            var file = source.ResolvedAudio ?? source.Audio;
+            if (string.IsNullOrWhiteSpace(file) || !File.Exists(file))
+                throw new MixValidationException($"'{track.Title}': the sound of source '{source.Id}' is missing ({file}).");
+            var name = $"{folder}/{source.Id}.ogg";
+            using var output = new MemoryStream();
+            encoder.EncodeStem(file, output, null);
+            WriteBytes(zip, name, output.ToArray());
+            packed.Sources[s].Audio = name;
+        }
+        for (var b = 0; b < scene.Beds.Count; b++)
+        {
+            var bed = scene.Beds[b];
+            var names = new List<string>();
+            for (var c = 0; c < SphericalHarmonics.ChannelCount(bed.Order); c++)
+            {
+                var file = bed.ResolvedChannels?[c] ?? bed.ResolvedAudio ?? bed.Audio;
+                if (string.IsNullOrWhiteSpace(file) || !File.Exists(file))
+                    throw new MixValidationException($"'{track.Title}': a channel of bed '{bed.Id}' is missing ({file}).");
+                var name = $"{folder}/{bed.Id}_{c:00}.ogg";
+                using var output = new MemoryStream();
+                encoder.EncodeStem(file, output, bed.ResolvedChannels is null ? c : null);
+                WriteBytes(zip, name, output.ToArray());
+                names.Add(name);
+            }
+            packed.Beds[b].Channels = names;
+            packed.Beds[b].Audio = null;
+        }
+
+        string hrtf;
+        if (scene.ResolvedHrtf is null)
+        {
+            hrtf = $"{HrtfDirectory}/{HrtfSet.BuiltinFileName}";
+            if (hrtfs.Add(hrtf))
+            {
+                using var builtin = HrtfSet.OpenBuiltin();
+                using var bytes = new MemoryStream();
+                builtin.CopyTo(bytes);
+                WriteBytes(zip, hrtf, bytes.ToArray());
+            }
+        }
+        else
+        {
+            if (!File.Exists(scene.ResolvedHrtf))
+                throw new MixValidationException($"'{track.Title}': its HRTF file is missing ({scene.ResolvedHrtf}).");
+            hrtf = $"{HrtfDirectory}/{Path.GetFileName(scene.ResolvedHrtf)}";
+            if (hrtfs.Add(hrtf)) WriteBytes(zip, hrtf, File.ReadAllBytes(scene.ResolvedHrtf));
+        }
+        packed.Hrtf = hrtf;
+        packed.Renderer = SpatialRenderer.Id;
+
+        var dest = $"audio/{track.Id}{PlaybackProfile.FileExtension}";
+        var source2 = track.OriginalSourcePath;
+        using (var output = new MemoryStream())
+        {
+            if (SpatialScene.IsSceneFile(source2) || source2 is null || !File.Exists(source2))
+            {
+                var wav = Path.Combine(Path.GetTempPath(), "k7mix-" + Guid.NewGuid().ToString("N") + ".wav");
+                try
+                {
+                    using (var renderer = new SpatialRenderer(scene)) renderer.RenderToWav(wav);
+                    encoder.EncodeToProfile(wav, output, track);
+                }
+                finally
+                {
+                    try { File.Delete(wav); } catch { /* temp */ }
+                }
+            }
+            else encoder.EncodeToProfile(source2, output, track);
+            WriteBytes(zip, dest, output.ToArray());
+        }
+        track.PackagedAudioPath = dest;
+        track.EncodedProfile = PlaybackProfile.Id;
+        track.SourceExtension = SpatialScene.FileExtension;
+        track.Spatial = packed;
     }
 
     /// <summary>
@@ -291,6 +390,7 @@ internal sealed class ManifestDto
             TransitionIn = t.TransitionIn.ToToken(),
             Loop = t.Loop,
             GainDb = t.GainDb == 0 ? null : t.GainDb,
+            Spatial = t.Spatial,
         }).ToList(),
         LicenseDocuments = [.. mix.LicenseDocuments],
         UnknownFields = new Dictionary<string, string>(mix.UnknownFields, StringComparer.OrdinalIgnoreCase),
@@ -346,6 +446,7 @@ internal sealed class ManifestDto
                 Kind = midi ? TrackKind.Midi : TrackKind.Audio,
                 Synth = midi ? t.Synth ?? KacPiano.Id : null,
                 GainDb = t.GainDb ?? 0,
+                Spatial = ResolveScene(t, root),
             });
         }
         if (FormatVersion < 2) MigrateTransitionsToVersion2(mix);
@@ -366,6 +467,25 @@ internal sealed class ManifestDto
             mix.Tracks[i].TransitionIn = TransitionParser.Parse(Tracks[i - 1].TransitionOut, i);
         if (mix.Tracks.Count > 0)
             mix.Tracks[0].TransitionIn = TrackTransition.None;
+    }
+
+    /// <summary>
+    /// A spatial track's scene, its files resolved inside the package. A scene this
+    /// reader cannot use leaves the track an ordinary audio track: its audio is the
+    /// render, and that plays either way.
+    /// </summary>
+    private static SpatialScene? ResolveScene(TrackDto t, string root)
+    {
+        if (t.Spatial is null) return null;
+        try
+        {
+            t.Spatial.Resolve(root);
+            return t.Spatial;
+        }
+        catch (MixValidationException)
+        {
+            return null;
+        }
     }
 
     private static string? Combine(string root, string? relative)
@@ -416,6 +536,9 @@ internal sealed class TrackDto
 
     /// <summary>Play this track through twice before moving on.</summary>
     public bool Loop { get; set; }
+
+    /// <summary>A spatial track's scene (see spatial-audio.md); its audio is the binaural render.</summary>
+    public SpatialScene? Spatial { get; set; }
 
     /// <summary>
     /// Read only, for format version 1, which stored the boundary on the outgoing

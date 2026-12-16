@@ -1,6 +1,7 @@
 using NAudio.Vorbis;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
+using K7Mix.Core.Spatial;
 
 namespace K7Mix.Core;
 
@@ -434,7 +435,14 @@ public sealed class MixPlayer : IDisposable
         ISampleProvider provider;
         IDisposable disposable;
         WaveStream? stream = null;
-        if (track.IsMidi)
+        if (track.Spatial is { } scene && SpatialScene.IsSceneFile(path))
+        {
+            // Not packed yet: render the scene live, as the package's render will sound.
+            var spatial = new SpatialRenderer(scene);
+            provider = spatial;
+            disposable = spatial;
+        }
+        else if (track.IsMidi)
         {
             if (!string.Equals(track.Synth ?? KacPiano.Id, KacPiano.Id, StringComparison.OrdinalIgnoreCase))
                 throw new MixValidationException($"'{track.Title}' needs the synth '{track.Synth}', which this app does not have.");

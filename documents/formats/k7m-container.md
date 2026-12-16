@@ -6,6 +6,8 @@ A `.k7m` file is a ZIP archive. It is not encrypted. It is self-contained: after
 manifest.json          authoritative for playback and editing
 audio/trk_<id>.ogg     one file per audio track, playback profile
 midi/trk_<id>.mid      one file per MIDI track, the Standard MIDI File itself
+spatial/trk_<id>/…     a spatial track's sources and bed channels, mono Ogg Vorbis
+hrtf/<name>.sofa       the HRTF a spatial track was rendered with
 artwork/front.png      optional
 artwork/back.png       optional
 source/entry.md        imported Markdown snapshot (may be stale)
@@ -40,6 +42,10 @@ A MIDI track's `durationSeconds` is a convenience. A reader recomputes it from t
 `gainDb` is the track's playback level in dB, applied as the track plays and never to the file. K7 Mix sets it when a MIDI file is added, so the quiet piano reaches the tape's level (−19 LUFS, never past −1 dBFS); the games' tape builders set it the same way.
 
 A tape holds at most **300 MIDI tracks**. MIDI tracks take no tape time: the 90-minute preferred and 120-minute hard limits count the audio tracks alone.
+
+## Spatial tracks
+
+An audio track may also carry `spatial`: a scene of sounds placed and moved around the listener, in a room. Its `audio` is the scene's binaural render, so a player that ignores `spatial` still plays the track as it was meant to sound on headphones. Spatial tracks need no new version. See `spatial-audio.md`.
 
 ## Versions
 

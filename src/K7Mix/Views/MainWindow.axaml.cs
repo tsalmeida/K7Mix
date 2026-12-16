@@ -149,7 +149,7 @@ public partial class MainWindow : Window
         var side = _mix.SideOf(i) == 0 ? "A" : "B";
         var code = string.IsNullOrWhiteSpace(t.Codename) ? "" : $" · {t.Codename}";
         var loop = t.Loop ? " ×2" : "";
-        var midi = t.IsMidi ? " · MIDI" : "";
+        var midi = t.IsMidi ? " · MIDI" : t.IsSpatial ? " · Binaural" : "";
         // The transition is drawn pointing in, because that is the track it belongs
         // to. On the first track the arrow curls back: it is the loop to the start.
         var arrow = i == 0 ? "↩" : "←";
@@ -494,7 +494,7 @@ public partial class MainWindow : Window
             AllowMultiple = true,
             FileTypeFilter =
             [
-                new FilePickerFileType("Audio") { Patterns = ["*.wav", "*.mp3", "*.flac", "*.ogg", "*.oga", "*.mid", "*.midi"] },
+                new FilePickerFileType("Audio") { Patterns = ["*.wav", "*.mp3", "*.flac", "*.ogg", "*.oga", "*.mid", "*.midi", "*.k7s"] },
             ],
         });
         foreach (var file in files)
@@ -532,7 +532,7 @@ public partial class MainWindow : Window
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Audio") { Patterns = ["*.wav", "*.mp3", "*.flac", "*.ogg", "*.oga", "*.mid", "*.midi"] },
+                new FilePickerFileType("Audio") { Patterns = ["*.wav", "*.mp3", "*.flac", "*.ogg", "*.oga", "*.mid", "*.midi", "*.k7s"] },
             ],
         });
         var path = files.FirstOrDefault()?.TryGetLocalPath();

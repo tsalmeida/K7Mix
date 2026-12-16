@@ -8,13 +8,19 @@ namespace K7Mix.Core;
 public interface IAudioEncoder
 {
     void EncodeToProfile(string sourcePath, Stream destination, MixTrack track);
+
+    /// <summary>
+    /// Encodes one source of a spatial scene as mono Ogg Vorbis (ogg-vorbis-44100-mono-q5):
+    /// the file mixed to mono, or only <paramref name="channel"/> of it.
+    /// </summary>
+    void EncodeStem(string sourcePath, Stream destination, int? channel);
 }
 
 public sealed class FfmpegAudioEncoder : IAudioEncoder
 {
     public static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".wav", ".mp3", ".flac", ".ogg", ".oga", ".mid", ".midi",
+        ".wav", ".mp3", ".flac", ".ogg", ".oga", ".mid", ".midi", ".k7s",
     };
 
     public static string SupportedCodecsDocument =>
@@ -29,9 +35,36 @@ public sealed class FfmpegAudioEncoder : IAudioEncoder
         | .flac | FLAC via Media Foundation when the platform decoder is present |
         | .ogg / .oga | Ogg Vorbis via NVorbis; copied without re-encoding when already 44100 Hz stereo Vorbis |
         | .mid / .midi | Kept as a MIDI track, played by the kac-piano-1 synth; or, when packed as audio, rendered by that synth and encoded |
+        | .k7s | A spatial scene: its sources are packed as mono Ogg Vorbis and the track is its binaural render |
 
         Not accepted: Opus-in-Ogg, Speex, MP4/AAC, WMA, Tracker modules, encrypted files.
         """;
+
+    public void EncodeStem(string sourcePath, Stream destination, int? channel)
+    {
+        if (channel is null && IsMonoStem(sourcePath))
+        {
+            using var input = File.OpenRead(sourcePath);
+            input.CopyTo(destination);
+            return;
+        }
+        var filter = channel is { } c ? $"-af \"pan=mono|c0=c{c}\" " : "-ac 1 ";
+        EncodeWithFfmpeg(sourcePath, destination, filter);
+    }
+
+    /// <summary>Already mono 44100 Hz Ogg Vorbis: copied, so re-saving a tape never re-encodes its sources.</summary>
+    private static bool IsMonoStem(string path)
+    {
+        try
+        {
+            Span<byte> head = stackalloc byte[4];
+            using (var probe = File.OpenRead(path)) probe.ReadExactly(head);
+            if (!head.SequenceEqual("OggS"u8)) return false;
+            using var reader = new VorbisWaveReader(path);
+            return reader.WaveFormat.SampleRate == PlaybackProfile.SampleRate && reader.WaveFormat.Channels == 1;
+        }
+        catch { return false; }
+    }
 
     public void EncodeToProfile(string sourcePath, Stream destination, MixTrack track)
     {
@@ -73,6 +106,8 @@ public sealed class FfmpegAudioEncoder : IAudioEncoder
         var extension = Path.GetExtension(path).ToLowerInvariant();
         if (extension is ".mid" or ".midi")
             return MidiRenderer.Duration(path);
+        if (extension is ".k7s")
+            return Spatial.SpatialScene.Load(path).Length();
         if (extension is ".ogg" or ".oga")
         {
             using var vorbis = new VorbisWaveReader(path);
@@ -107,7 +142,7 @@ public sealed class FfmpegAudioEncoder : IAudioEncoder
     private static void EncodeWav(string wavPath, Stream destination) =>
         EncodeWithFfmpeg(wavPath, destination);
 
-    private static void EncodeWithFfmpeg(string sourcePath, Stream destination)
+    private static void EncodeWithFfmpeg(string sourcePath, Stream destination, string? channels = null)
     {
         var ffmpeg = FindFfmpeg()
             ?? throw new MixValidationException(
@@ -118,7 +153,7 @@ public sealed class FfmpegAudioEncoder : IAudioEncoder
         {
             var args =
                 $"-y -hide_banner -loglevel error -i \"{sourcePath}\" " +
-                $"-ac {PlaybackProfile.Channels} -ar {PlaybackProfile.SampleRate} " +
+                (channels ?? $"-ac {PlaybackProfile.Channels} ") + $"-ar {PlaybackProfile.SampleRate} " +
                 $"-c:a libvorbis -q:a {PlaybackProfile.VorbisQuality} \"{output}\"";
             var psi = new ProcessStartInfo
             {
@@ -187,5 +222,11 @@ public sealed class CopyAudioEncoder : IAudioEncoder
         input.CopyTo(destination);
         track.EncodedProfile = PlaybackProfile.Id;
         track.PackagedAudioPath ??= sourcePath;
+    }
+
+    public void EncodeStem(string sourcePath, Stream destination, int? channel)
+    {
+        using var input = File.OpenRead(sourcePath);
+        input.CopyTo(destination);
     }
 }
