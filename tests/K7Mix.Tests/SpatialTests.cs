@@ -112,6 +112,33 @@ public sealed class SpatialTests
     }
 
     [Fact]
+    public void Ear_delays_are_even_ahead_and_grow_smoothly_to_the_side()
+    {
+        var set = HrtfSet.Builtin;
+        var idx = new int[3];
+        var w = new float[3];
+        double Itd(double azimuth)
+        {
+            var n = set.Lookup(Directions.FromSpherical(azimuth, 0), idx, w);
+            double d = 0;
+            for (var i = 0; i < n; i++) d += (set.DelayRight[idx[i]] - set.DelayLeft[idx[i]]) * w[i];
+            return d;
+        }
+        // Straight ahead and behind, both ears hear the sound at once.
+        Assert.InRange(Itd(0), -1, 1);
+        Assert.InRange(Itd(180), -1, 1);
+        // Left and right mirror each other, and the delay never steps back on the way round.
+        // (within 1 sample, 23 µs, ahead, where hearing is sharpest; 2 samples
+        // further round, as near as the dummy head itself is symmetric)
+        for (var az = 0; az <= 90; az += 3)
+            Assert.True(Math.Abs(Itd(az) + Itd(-az)) < (az <= 30 ? 1 : 2), $"{az}: {Itd(az)} and {Itd(-az)}");
+        for (var az = 3; az <= 81; az += 3)
+            Assert.True(Itd(az) > Itd(az - 3) - 0.5, $"{az}: {Itd(az)} after {Itd(az - 3)}");
+        // About 0.7-0.8 ms at the side, as for a human head.
+        Assert.InRange(Itd(90) / HrtfSet.SampleRate, 0.0006, 0.0009);
+    }
+
+    [Fact]
     public void Spherical_harmonics_follow_ambix()
     {
         var y = SphericalHarmonics.Evaluate(1, Directions.FromSpherical(90, 0));

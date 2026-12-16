@@ -142,8 +142,15 @@ public sealed class HrtfSet
                 var f = new float[r.Length];
                 for (var k = 0; k < r.Length; k++) f[k] = (float)r[k];
                 raw[i * 2 + ear] = f;
+            }
+        }
+        var (earLeft, earRight) = EarDelays(raw, m);
+        for (var i = 0; i < m; i++)
+        {
+            for (var ear = 0; ear < 2; ear++)
+            {
                 var extra = delays.Length >= m * 2 ? delays[i * 2 + ear] : delays.Length >= 2 ? delays[ear] : 0;
-                onsets[i * 2 + ear] = (float)(Onset(f) + extra * ratio);
+                onsets[i * 2 + ear] = (float)((ear == 0 ? earLeft[i] : earRight[i]) + extra * ratio);
             }
         }
 
@@ -221,61 +228,92 @@ public sealed class HrtfSet
     }
 
     /// <summary>
-    /// The response's delay in samples, to a fraction of a sample: the lag at which it
-    /// best matches its own minimum-phase version (Nam, Abel and Smith 2008). A
-    /// threshold on the onset is thrown by the small ripples before a measured
-    /// response; this follows where its energy actually arrives.
+    /// Each ear's delay for every direction, in samples, to a fraction of a sample.
+    /// The interaural delay is the lag that best lines up the two ears' responses
+    /// low-passed at 1.5 kHz (their cross-correlation, within ±1 ms), the method that
+    /// follows the head's geometry most smoothly from one direction to the next. The
+    /// two ears sit half of it either side of one common onset for the whole set:
+    /// every response was measured from the same distance, so the sound reaches the
+    /// middle of the head at the same moment from every direction.
+    /// Estimating each response's onset on its own (by a threshold, or by matching
+    /// it with its minimum-phase version) jumps by several samples between
+    /// neighbouring directions on a diffuse-field equalised set like SADIE II, whose
+    /// responses ring for some 40 samples before the main arrival; blending the
+    /// misaligned filters then combed the 1-3 kHz band, and a source straight ahead
+    /// reached the left ear 7 samples before the right.
     /// </summary>
-    internal static double Onset(float[] h)
+    internal static (float[] Left, float[] Right) EarDelays(float[][] raw, int m)
+    {
+        var low = new float[raw.Length][];
+        for (var i = 0; i < raw.Length; i++) low[i] = LowPassed(raw[i], 1500);
+        var maxLag = (int)Math.Ceiling(0.001 * SampleRate);
+        var itd = new double[m];
+        var centres = new double[m];
+        for (var i = 0; i < m; i++)
+        {
+            var l = low[i * 2];
+            var r = low[i * 2 + 1];
+            var scores = new double[2 * maxLag + 1];
+            var best = 0;
+            for (var lag = -maxLag; lag <= maxLag; lag++)
+            {
+                double s = 0;
+                for (var t = Math.Max(0, -lag); t < l.Length && t + lag < r.Length; t++) s += l[t] * r[t + lag];
+                scores[lag + maxLag] = s;
+                if (s > scores[best]) best = lag + maxLag;
+            }
+            var fraction = 0.0;
+            if (best > 0 && best < scores.Length - 1)
+            {
+                var (y0, y1, y2) = (scores[best - 1], scores[best], scores[best + 1]);
+                var denominator = y0 - 2 * y1 + y2;
+                fraction = Math.Abs(denominator) < 1e-30 ? 0 : Math.Clamp(0.5 * (y0 - y2) / denominator, -0.5, 0.5);
+            }
+            itd[i] = best - maxLag + fraction;   // > 0: the right ear hears it later
+            centres[i] = 0.5 * (PeakIndex(l) + PeakIndex(r));
+        }
+        // The common onset: a little ahead of where the low-passed responses peak.
+        var sorted = (double[])centres.Clone();
+        Array.Sort(sorted);
+        var common = Math.Max(0, sorted[m / 2] - 8);
+        var left = new float[m];
+        var right = new float[m];
+        for (var i = 0; i < m; i++)
+        {
+            left[i] = (float)(common - itd[i] / 2);
+            right[i] = (float)(common + itd[i] / 2);
+        }
+        return (left, right);
+    }
+
+    private static int PeakIndex(float[] x)
+    {
+        var p = 0;
+        for (var k = 1; k < x.Length; k++) if (Math.Abs(x[k]) > Math.Abs(x[p])) p = k;
+        return p;
+    }
+
+    /// <summary>The response low-passed with no phase shift (by FFT, with a soft edge an octave wide).</summary>
+    private static float[] LowPassed(float[] h, double hz)
     {
         var n = 1024;
-        while (n < 2 * h.Length) n <<= 1;
+        while (n < 4 * h.Length) n <<= 1;
         var fft = new Fft(n);
-        var hr = new float[n];
-        var hi = new float[n];
-        Array.Copy(h, hr, h.Length);
-        fft.Forward(hr, hi);
-        var peak = 0.0;
-        for (var k = 0; k < n; k++) peak = Math.Max(peak, Math.Sqrt(hr[k] * hr[k] + hi[k] * hi[k]));
-        if (peak <= 0) return 0;
-
-        // Real cepstrum of the log magnitude, folded onto positive time: the minimum phase.
-        var cr = new float[n];
-        var ci = new float[n];
-        for (var k = 0; k < n; k++)
-            cr[k] = (float)Math.Log(Math.Max(Math.Sqrt(hr[k] * hr[k] + hi[k] * hi[k]), peak * 1e-5));
-        fft.Inverse(cr, ci);
-        for (var k = 1; k < n / 2; k++) cr[k] *= 2;
-        for (var k = n / 2 + 1; k < n; k++) cr[k] = 0;
-        Array.Clear(ci);
-        fft.Forward(cr, ci);
-        var mr = new float[n];
-        var mi = new float[n];
+        var re = new float[n];
+        var im = new float[n];
+        Array.Copy(h, re, h.Length);
+        fft.Forward(re, im);
         for (var k = 0; k < n; k++)
         {
-            var e = Math.Exp(cr[k]);
-            mr[k] = (float)(e * Math.Cos(ci[k]));
-            mi[k] = (float)(e * Math.Sin(ci[k]));
+            var f = Math.Min(k, n - k) * (double)SampleRate / n;
+            var g = f <= hz ? 1 : f >= 2 * hz ? 0 : 0.5 + 0.5 * Math.Cos(Math.PI * (f - hz) / hz);
+            re[k] *= (float)g;
+            im[k] *= (float)g;
         }
-
-        // Cross-correlation of h with its minimum-phase version.
-        var xr = new float[n];
-        var xi = new float[n];
-        for (var k = 0; k < n; k++)
-        {
-            xr[k] = hr[k] * mr[k] + hi[k] * mi[k];
-            xi[k] = hi[k] * mr[k] - hr[k] * mi[k];
-        }
-        fft.Inverse(xr, xi);
-        var best = 0;
-        for (var k = 1; k < h.Length; k++)
-            if (xr[k] > xr[best]) best = k;
-        var y0 = xr[(best - 1 + n) % n];
-        var y1 = xr[best];
-        var y2 = xr[(best + 1) % n];
-        var denominator = y0 - 2 * y1 + y2;
-        var fraction = Math.Abs(denominator) < 1e-20 ? 0 : 0.5 * (y0 - y2) / denominator;
-        return best + Math.Clamp(fraction, -0.5, 0.5);
+        fft.Inverse(re, im);
+        var out1 = new float[h.Length];
+        Array.Copy(re, out1, h.Length);
+        return out1;
     }
 
     private static float[] Align(float[] h, double onset, int taps)
