@@ -203,7 +203,10 @@
                 <TextBlock Classes="caption" Text="Title" />
                 <TextBox x:Name="TitleBox" TextChanged="OnMetadataChanged" />
                 <TextBlock Classes="caption" Text="Description" />
-                <TextBox x:Name="DescriptionBox" Classes="prose" AcceptsReturn="True" Height="88" TextChanged="OnMetadataChanged" />
+                <TextBox x:Name="DescriptionBox" Classes="prose"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         Height="128" TextChanged="OnMetadataChanged" />
                 <TextBlock Classes="caption" Text="Link" />
                 <TextBox x:Name="SourceBox" TextChanged="OnMetadataChanged" />
                 <TextBlock Classes="caption" Text="License" />
