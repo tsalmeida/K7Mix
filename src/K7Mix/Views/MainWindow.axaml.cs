@@ -14,6 +14,9 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = AppSettings.Load();
     private MixDocument _mix = new();
     private MixPlayer? _player;
+    private MediaKeyListener? _mediaKeys;
+    private TransportState _sessionState;
+    private string? _sessionTitle;
     private RepeatMode _repeat = RepeatMode.Tape;
     private string? _packagePath;
     private int _suppressDepth;
@@ -87,11 +90,14 @@ public partial class MainWindow : Window
                     OpenPackage(startup);
             }
             Bind();
+            _mediaKeys = new MediaKeyListener(this, MediaSessionOpen);
+            _mediaKeys.Pressed += OnMediaKey;
         };
         _tick.Tick += OnTick;
         Closed += (_, _) =>
         {
             _tick.Stop();
+            _mediaKeys?.Dispose();
             _player?.Dispose();
         };
     }
@@ -688,6 +694,44 @@ public partial class MainWindow : Window
         UpdateNowPlaying();
     }
 
+    private void OnPreviousClick(object? sender, RoutedEventArgs e)
+    {
+        EnsurePlayer();
+        if (_player is not null && !_player.Previous())
+            StatusText.Text = _player.Transport.IsTransitioning
+                ? "A transition is running."
+                : "No previous track.";
+        UpdateNowPlaying();
+    }
+
+    private bool MediaSessionOpen() =>
+        _player?.Transport.State is TransportState.Playing or TransportState.Paused;
+
+    private void OnMediaKey(MediaCommand command)
+    {
+        switch (command)
+        {
+            case MediaCommand.Play:
+                if (_player?.Transport.IsPlaying != true) OnPlayPauseClick(null, null!);
+                break;
+            case MediaCommand.Pause:
+                if (_player?.Transport.IsPlaying == true) OnPlayPauseClick(null, null!);
+                break;
+            case MediaCommand.PlayPause:
+                OnPlayPauseClick(null, null!);
+                break;
+            case MediaCommand.Stop:
+                OnStopClick(null, null!);
+                break;
+            case MediaCommand.Next:
+                OnNextClick(null, null!);
+                break;
+            case MediaCommand.Previous:
+                OnPreviousClick(null, null!);
+                break;
+        }
+    }
+
     /// <summary>Loop the tape (the default), loop the playing track, or play the tape once.</summary>
     private void OnRepeatClick(object? sender, RoutedEventArgs e)
     {
@@ -749,6 +793,7 @@ public partial class MainWindow : Window
             NowPlayingTitle.Text = "Nothing playing";
             NowPlayingText.Text = "Stopped.";
             UpdateProgress();
+            UpdateMediaSession();
             return;
         }
         if (!string.IsNullOrWhiteSpace(_player.LastError))
@@ -756,6 +801,7 @@ public partial class MainWindow : Window
             NowPlayingTitle.Text = "Nothing playing";
             NowPlayingText.Text = _player.LastError;
             UpdateProgress();
+            UpdateMediaSession();
             return;
         }
 
@@ -766,6 +812,7 @@ public partial class MainWindow : Window
             NowPlayingTitle.Text = "Nothing playing";
             NowPlayingText.Text = "Stopped.";
             UpdateProgress();
+            UpdateMediaSession();
             return;
         }
 
@@ -779,6 +826,19 @@ public partial class MainWindow : Window
             $"Side {side} · {MixValidator.FormatMinutes(t.PositionInSpan)} " +
             $"of {MixValidator.FormatMinutes(t.CurrentTrackSpan)}{loop}{extra}";
         UpdateProgress();
+        UpdateMediaSession();
+    }
+
+    private void UpdateMediaSession()
+    {
+        var state = _player?.Transport.State ?? TransportState.Stopped;
+        var title = state == TransportState.Stopped
+            ? ""
+            : _player?.Transport.CurrentTrack?.Title ?? "";
+        if (state == _sessionState && title == _sessionTitle) return;
+        _sessionState = state;
+        _sessionTitle = title;
+        _mediaKeys?.UpdateSession(state, title, state == TransportState.Stopped ? "" : _mix.Title);
     }
 
     /// <summary>

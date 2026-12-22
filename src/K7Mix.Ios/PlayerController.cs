@@ -205,6 +205,7 @@ public sealed class PlayerController : UIViewController, IUITableViewDataSource,
         Hook(center.PauseCommand, () => { if (_player?.Transport.IsPlaying == true) TogglePlay(); });
         Hook(center.TogglePlayPauseCommand, TogglePlay);
         Hook(center.NextTrackCommand, () => _player?.Next());
+        Hook(center.PreviousTrackCommand, () => _player?.Previous());
     }
 
     private void Close()

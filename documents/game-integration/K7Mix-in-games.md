@@ -48,7 +48,7 @@ There are two ways to follow the game. A game picks one:
 - every boundary through its configured transition, fired at the exact frame it needs (a crossfade starts its length before the outgoing track ends; `none` is gapless);
 - a skip pressed during a transition is **ignored**;
 - after the last track the tape **loops back to the first**, through the first track's own transition;
-- previous: back to the top of the track if more than 3 s in, else the previous track;
+- previous, on the Walkman: back to the top of the track if more than 3 s in, else the previous track. K7 Mix's own transport does not seek: Previous there is a skip into the previous track through that track's transition, wrapping from the first to the last (see `../formats/skip-behavior.md`);
 - previous/next side: jump to the top of side A / side B (`sideBStartTrack`).
 
 **Ejecting the tape and putting it back** makes it follow the game again. Volume never breaks it free.

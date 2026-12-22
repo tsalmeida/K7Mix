@@ -11,9 +11,11 @@ When Next is pressed, K7 Mix (and any compatible player, including Running Wild 
 - `fadeout Ds` fades the outgoing track over D seconds, then the next track begins.
 - `silence Ds` inserts D seconds of silence, then the next track begins.
 
-While a transition is running, further Next requests are **ignored**, not queued. Play/Pause and Stop remain available. If Next is pressed during an automatic end-of-track transition, that transition is allowed to finish; it is not restarted.
+While a transition is running, further Next or Previous requests are **ignored**, not queued. Play/Pause and Stop remain available. If Next or Previous is pressed during an automatic end-of-track transition, that transition is allowed to finish; it is not restarted.
 
-Listener controls in the first version: Play/Pause, Stop, Next and the loop button (see `looping.md`). No Previous, no seeking, no direct track selection.
+Previous is the same kind of skip as Next. It starts the transition belonging to the track being moved into (the previous one), and from the first track it wraps to the last. It does not seek inside the current track. The games' Walkman still restarts the current track when previous is pressed more than 3 seconds in; that is the Walkman, not this transport.
+
+Listener controls: Play/Pause, Stop, Next, Previous and the loop button (see `looping.md`). The keyboard's media keys drive play, pause, stop, next and previous. They do so while another window is in front for as long as the tape is playing or paused; while it is stopped they do so only when K7 Mix is the window in front, so another player keeps the keys. No seeking, no direct track selection.
 
 ## The end of the tape
 

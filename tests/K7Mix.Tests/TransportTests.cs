@@ -118,6 +118,75 @@ public class TransportTests
     }
 
     [Fact]
+    public void Previous_starts_the_transition_of_the_track_it_moves_into()
+    {
+        var mix = Mix(3, TimeSpan.FromSeconds(10));
+        mix.Tracks[1].TransitionIn = TrackTransition.None;
+        mix.Tracks[0].TransitionIn = new TrackTransition(TransitionKind.Crossfade, TimeSpan.FromSeconds(3));
+        var t = new MixTransport(mix);
+        t.PlayPause();
+        Assert.True(t.Next());
+        Assert.Equal(1, t.CurrentTrackIndex);
+
+        Assert.True(t.Previous());
+        Assert.True(t.IsTransitioning);
+        Assert.Equal(1, t.DisplayedTrackIndex);
+        Assert.False(t.Previous());
+        Assert.False(t.Next());
+        t.Advance(TimeSpan.FromSeconds(3));
+        Assert.False(t.IsTransitioning);
+        Assert.Equal(0, t.CurrentTrackIndex);
+        Assert.Equal(3, t.PositionOnTrack.TotalSeconds, 3);
+    }
+
+    [Fact]
+    public void Previous_with_none_is_a_zero_duration_skip()
+    {
+        var mix = Mix(2, TimeSpan.FromSeconds(10));
+        var t = new MixTransport(mix);
+        t.PlayPause();
+        Assert.True(t.Next());
+        Assert.True(t.Previous());
+        Assert.False(t.IsTransitioning);
+        Assert.Equal(0, t.CurrentTrackIndex);
+        Assert.Equal(TimeSpan.Zero, t.PositionOnTrack);
+    }
+
+    [Fact]
+    public void Previous_on_the_first_track_wraps_to_the_last()
+    {
+        var mix = Mix(2, TimeSpan.FromSeconds(10));
+        var t = new MixTransport(mix) { Repeat = RepeatMode.Off };
+        t.PlayPause();
+        Assert.True(t.Previous());
+        Assert.Equal(1, t.CurrentTrackIndex);
+    }
+
+    [Fact]
+    public void Previous_does_nothing_while_stopped()
+    {
+        var t = new MixTransport(Mix(2, TimeSpan.FromSeconds(10)));
+        Assert.False(t.Previous());
+        Assert.Equal(TransportState.Stopped, t.State);
+    }
+
+    [Fact]
+    public void Previous_on_a_one_track_tape_uses_that_tracks_transition()
+    {
+        var mix = Mix(1, TimeSpan.FromSeconds(10));
+        mix.Tracks[0].TransitionIn = new TrackTransition(TransitionKind.Silence, TimeSpan.FromSeconds(2));
+        var t = new MixTransport(mix);
+        t.PlayPause();
+        t.Advance(TimeSpan.FromSeconds(4));
+        Assert.True(t.Previous());
+        Assert.True(t.IsTransitioning);
+        t.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal(0, t.CurrentTrackIndex);
+        Assert.Equal(TimeSpan.Zero, t.PositionOnTrack);
+        Assert.Equal(TransportState.Playing, t.State);
+    }
+
+    [Fact]
     public void Next_on_the_last_track_wraps_to_the_first()
     {
         var mix = Mix(2, TimeSpan.FromSeconds(10));

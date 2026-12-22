@@ -13,6 +13,7 @@ public interface IMixPlayback
     void PlayPause();
     void Stop();
     bool Next();
+    bool Previous();
     bool RequestCodename(string codename);
     int CurrentTrackIndex { get; }
     int DisplayedSide { get; }

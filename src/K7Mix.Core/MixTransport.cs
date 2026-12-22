@@ -23,8 +23,8 @@ public enum RepeatMode
 /// configured transition and cannot be disabled. Further skip requests while a
 /// transition is running are ignored, not queued. Play/Pause and Stop remain
 /// available. After the last track the tape loops back to the first, crossing the
-/// first track's own transition. There is no Previous, seeking or direct track
-/// selection.
+/// first track's own transition. Previous is the same kind of skip as Next, into
+/// the previous track. There is no seeking and no direct track selection.
 /// </summary>
 public sealed class MixTransport
 {
@@ -145,6 +145,21 @@ public sealed class MixTransport
         if (_state == TransportState.Stopped || !HasTracks) return false;
         if (_inTransition) return false;
         var to = _mix.NextIndex(_index);
+        BeginTransition(_index, to, _mix.Tracks[to].TransitionIn, automatic: false);
+        return true;
+    }
+
+    /// <summary>
+    /// Previous. The transition belonging to the track being moved into, including
+    /// a zero-duration 'none', and ignored while a transition is already running.
+    /// From the first track it wraps to the last. It does not seek inside the
+    /// current track: a skip always crosses a boundary.
+    /// </summary>
+    public bool Previous()
+    {
+        if (_state == TransportState.Stopped || !HasTracks) return false;
+        if (_inTransition) return false;
+        var to = _mix.PreviousIndex(_index);
         BeginTransition(_index, to, _mix.Tracks[to].TransitionIn, automatic: false);
         return true;
     }

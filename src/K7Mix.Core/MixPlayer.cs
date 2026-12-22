@@ -122,6 +122,8 @@ public sealed class MixPlayer : IDisposable
 
     public bool Next() => Request(() => _transport.Next());
 
+    public bool Previous() => Request(() => _transport.Previous());
+
     public bool RequestCodename(string codename) => Request(() => _transport.RequestCodename(codename));
 
     private bool Request(Func<bool> start)

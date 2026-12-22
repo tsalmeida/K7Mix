@@ -189,6 +189,10 @@ public sealed class MixDocument
     public int NextIndex(int trackIndex) =>
         Tracks.Count == 0 ? 0 : trackIndex + 1 >= Tracks.Count ? 0 : trackIndex + 1;
 
+    /// <summary>The track before this one, wrapping to the last. The mirror of <see cref="NextIndex"/>.</summary>
+    public int PreviousIndex(int trackIndex) =>
+        Tracks.Count == 0 ? 0 : trackIndex - 1 < 0 ? Tracks.Count - 1 : trackIndex - 1;
+
     public void MoveTrack(int from, int to)
     {
         if (from < 0 || from >= Tracks.Count) return;

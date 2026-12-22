@@ -17,7 +17,7 @@ The listener's loop is one button beside Play, Stop and Next, on the desktop and
 Rules that hold in every setting:
 
 - A track's own `loop` always plays twice, whatever the listener's setting. Under **Loop this track** it simply never ends.
-- **Next** always honours the configured transition (see `skip-behavior.md`). In **Loop this track** it leaves the track and the new one then repeats. In **No loop**, Next on the last track wraps to the first like any other skip, and the tape stops only when the last track ends on its own.
+- **Next** and **Previous** always honour the configured transition (see `skip-behavior.md`). In **Loop this track** either one leaves the track and the new one then repeats. In **No loop**, Next on the last track wraps to the first, and Previous on the first wraps to the last, like any other skip. The tape stops only when the last track ends on its own.
 - With **No loop**, the loop-back transition into the first track is never started; the last track plays to its end and playback stops there.
 - The listener's loop is a player setting. It is not written to the file and not read from it. A game that plays a `.k7m` has the default, **Loop the tape**; Running Wild and Knife and Card do not yet honour a track's `loop` (see `runningwild-playback.md`).
 
