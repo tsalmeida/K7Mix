@@ -68,7 +68,7 @@ public sealed record CassetteFont(
             name,
             "",
             name,
-            $"{name} is a standard Logarktos font, installed on this computer from L:\\Library\\Environment\\Fonts; its licence is in that folder.",
+            $"{name} is a standard Logarktos font, installed on this computer from L:\\Library\\Assets\\Fonts; its licence is in that folder.",
             string.IsNullOrWhiteSpace(screenFamily) ? null : screenFamily.Trim(),
             Bundled: false);
     }
