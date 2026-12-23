@@ -456,7 +456,7 @@ public sealed class MixPlayer : IDisposable
         }
         else if (extension is ".ogg" or ".oga")
         {
-            var vorbis = new VorbisWaveReader(path);
+            var vorbis = new VorbisTrackStream(path);
             provider = vorbis.ToSampleProvider();
             disposable = vorbis;
             stream = vorbis;

@@ -72,6 +72,37 @@ public class PlayerRenderTests : IDisposable
     }
 
     [Fact]
+    public void An_ogg_that_opens_on_an_attack_starts_on_its_first_sample_every_time()
+    {
+        // NVorbis seeks to 0 in this file and lands 704 samples in.
+        var path = TestAudio.Fixture("audio", "opens-on-an-attack.ogg");
+        float[] once;
+        using (var reader = new NVorbis.VorbisReader(path))
+        {
+            once = new float[reader.TotalSamples * 2];
+            for (int n = 0, read; n < once.Length && (read = reader.ReadSamples(once, n, once.Length - n)) > 0; n += read) { }
+        }
+        var frames = once.Length / 2;
+        var mix = new MixDocument { Title = "Test" };
+        foreach (var title in new[] { "A", "B" })
+            mix.Tracks.Add(new MixTrack { Title = title, Duration = TimeSpan.FromSeconds(frames / (double)Rate), OriginalSourcePath = path, Loop = true });
+
+        using var player = new MixPlayer(mix);
+        player.StartOffline();
+        var left = new List<float>();
+        var buffer = new float[2 * 1234];
+        while (left.Count < frames * 4)
+        {
+            player.TickOffline(); // prepares the next track, which decodes a little of it and goes back
+            player.RenderOffline(buffer);
+            for (var i = 0; i < buffer.Length; i += 2) left.Add(buffer[i]);
+        }
+
+        for (var i = 0; i < frames * 4; i++)
+            Assert.True(Math.Abs(left[i] - once[i % frames * 2]) < 1e-4, $"Sample {i % frames} of pass {i / frames + 1} is not the file's.");
+    }
+
+    [Fact]
     public void Tape_comes_back_round_to_the_first_track_without_a_gap()
     {
         var a = Constant("a.wav", 0.5f, 4410);

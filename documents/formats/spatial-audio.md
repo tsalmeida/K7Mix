@@ -1,6 +1,6 @@
 # Spatial audio — `k7m-spatial` version 1, renderer `k7m-binaural-1`
 
-A `.k7m` track can be a **spatial track**: sounds placed around the listener and moved over time, in a room, rendered binaurally for ordinary stereo headphones. This page is the contract for writing one. The Pregnant Silence soundtrack, the Quiet Rooms album (Utagoki) and Earthbound Gladiator Rally's in-game sounds are meant to use it.
+A `.k7m` track can be a **spatial track**: sounds placed around the listener and moved over time, in a room, rendered binaurally for ordinary stereo headphones. This page is the contract for writing one. The albums made in Shizulyra (Quiet Rooms and Noetikon) and Earthbound Gladiator Rally's in-game sounds are meant to use it.
 
 ## What a spatial track is
 
