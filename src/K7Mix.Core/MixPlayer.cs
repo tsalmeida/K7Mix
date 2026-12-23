@@ -351,7 +351,9 @@ public sealed class MixPlayer : IDisposable
         // Three buffers over 300 ms: a pause on the audio thread (a collection, the
         // window redrawing the cassette) is absorbed instead of heard.
         _output = _createOutput();
-        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
+        // Mono, which runs the phone players, has no such setting.
+        try { System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; }
+        catch (PlatformNotSupportedException) { /* the output's buffer is enough */ }
         _output.Init(new TapeSampleProvider(_mixer!.WaveFormat, Render));
     }
 

@@ -104,6 +104,7 @@ Requirements: [.NET 9 SDK](https://dotnet.microsoft.com/download). Encoding pack
 | `src/K7Mix.Core` | Format, Markdown import, encoding, transport — no Avalonia |
 | `src/K7Mix` | Companion UI |
 | `src/K7Mix.Ios` | iPhone player: lists and plays `.k7m` files (built unsigned by GitHub, see `documents/iphone.md`) |
+| `src/K7Mix.Android` | Android player: lists and plays `.k7m` files without gaps (see `documents/android.md`) |
 | `native/k7m_playback.h` | C surface Running Wild should grow toward |
 | `documents/formats/` | Markdown contract and `.k7m` container, versioned separately |
 | `fixtures/` | Representative Tekhnexos exports |

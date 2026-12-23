@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="ground">#17130F</color>
+  <color name="raised">#241E18</color>
+  <color name="ink">#F2E9D3</color>
+  <color name="faint">#A89B84</color>
+  <color name="play">#A3E635</color>
+  <style name="K7Mix" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/ground</item>
+    <item name="android:colorBackground">@color/ground</item>
+    <item name="android:textColorPrimary">@color/ink</item>
+    <item name="android:textColorSecondary">@color/faint</item>
+    <item name="android:colorAccent">@color/play</item>
+    <item name="android:statusBarColor">@color/ground</item>
+    <item name="android:navigationBarColor">@color/ground</item>
+  </style>
+</resources>

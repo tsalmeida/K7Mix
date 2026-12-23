@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Android player. Needs the Android workload, so it is not in K7Mix.slnx.
+       Build and install: see documents/android.md. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>K7Mix.Droid</RootNamespace>
+    <AssemblyName>K7Mix.Android</AssemblyName>
+    <ApplicationId>org.tekhnexos.k7mix</ApplicationId>
+    <ApplicationTitle>K7 Mix</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <AndroidManifest>AndroidManifest.xml</AndroidManifest>
+    <!-- The tape's manifest is read by reflection: nothing is trimmed. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <AndroidLinkMode>None</AndroidLinkMode>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\K7Mix.Core\K7Mix.Core.csproj" />
+  </ItemGroup>
+</Project>
