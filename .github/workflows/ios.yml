@@ -32,7 +32,8 @@ jobs:
           ls /Applications/Xcode_26.0.1.app/Contents/Developer/Platforms
 
       - name: Install the iOS workload
-        run: dotnet workload install ios
+        # Pinned: a newer set wants a newer Xcode than the one selected above.
+        run: dotnet workload install ios --version 11.0.101.1
 
       - name: Build
         run: >
