@@ -135,6 +135,25 @@ public static class K7mPackage
         return mix;
     }
 
+    /// <summary>
+    /// The tape's title, colours and track list without unpacking its audio, for a
+    /// list of tapes. The document's file paths lead nowhere. Null when unreadable.
+    /// </summary>
+    public static MixDocument? Peek(string path)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(path);
+            using var json = zip.GetEntry(ManifestName)?.Open();
+            return json is null ? null : JsonSerializer.Deserialize<ManifestDto>(json, JsonOptions)?.ToDocument("");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException
+                                       or MixValidationException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private static void ValidateRequiredFiles(MixDocument mix, string root)
     {
         foreach (var track in mix.Tracks)

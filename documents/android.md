@@ -1,6 +1,6 @@
 # K7 Mix on an Android phone
 
-A bare player for `.k7m` tapes made on the computer: a list of the tapes on the phone, and for each the tracks, Previous, Play/Pause, Next and the loop button (see `formats/looping.md`). It plays a tape in order and strictly without gaps, transitions included. It keeps playing with the screen off or another app in front, and the notification, the lock screen and a headset have Previous, Play/Pause and Next. Taking the headphones out pauses it, and so does a call, after which it goes on. Nothing else: no editing, encoding or printing.
+A player for `.k7m` tapes made on the computer. The tapes on the phone stand on a shelf as their own cassettes. An open tape shows its cassette, with reels that turn while it plays, or its case (the button at the top right), the track that is playing and how far it is, the side, and the tracks. The buttons are Previous, Play/Pause, Stop, Next, the loop (see `formats/looping.md`) and **Play twice / Play once** for the tracks the tape repeats. The last two are remembered. It plays a tape in order and strictly without gaps, transitions included. It keeps playing with the screen off or another app in front, and the notification, the lock screen and a headset have Previous, Play/Pause and Next. Taking the headphones out pauses it, and so does a call, after which it goes on. The notification and the lock screen show the cassette. No editing, encoding or printing.
 
 ## How it stays gapless
 

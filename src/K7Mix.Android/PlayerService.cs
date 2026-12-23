@@ -29,6 +29,8 @@ public sealed class PlayerService : Service
     private AudioTrackOutput? _output;
     private bool _resumeOnFocus;
     private int _loggedTrack = -1;
+    private MixDocument? _picturedMix;
+    private Android.Graphics.Bitmap? _picture;
 
     public static PlayerService? Current { get; private set; }
     public static event Action? Changed;
@@ -38,6 +40,10 @@ public sealed class PlayerService : Service
     public MixPlayer? Player { get; private set; }
     public string? Error { get; private set; }
     public RepeatMode Repeat { get; private set; } = RepeatMode.Tape;
+
+    /// <summary>Tracks the tape plays twice are played once. The listener's choice, kept for every tape.</summary>
+    public bool PlayLoopsOnce { get; private set; }
+
     public bool IsPlaying => Player?.Transport.IsPlaying == true;
 
     public static void Open(Context context, string path)
@@ -52,6 +58,9 @@ public sealed class PlayerService : Service
     {
         base.OnCreate();
         Current = this;
+        var kept = Settings();
+        Repeat = (RepeatMode)kept.GetInt("repeat", (int)RepeatMode.Tape);
+        PlayLoopsOnce = kept.GetBoolean("once", false);
         var notices = (NotificationManager)GetSystemService(NotificationService)!;
         notices.CreateNotificationChannel(new NotificationChannel(Channel, "Playing", NotificationImportance.Low));
         _session = new MediaSession(this, "K7 Mix");
@@ -94,7 +103,7 @@ public sealed class PlayerService : Service
                 {
                     if (TapePath != path) return;
                     Mix = mix;
-                    Player = new MixPlayer(mix, () => _output = new AudioTrackOutput()) { Repeat = Repeat };
+                    Player = new MixPlayer(mix, () => _output = new AudioTrackOutput()) { Repeat = Repeat, PlayLoopsOnce = PlayLoopsOnce };
                     Player.Changed += (_, _) => _main.Post(Raise);
                     Toggle();
                 });
@@ -130,9 +139,26 @@ public sealed class PlayerService : Service
             RepeatMode.Track => RepeatMode.Off,
             _ => RepeatMode.Tape,
         };
+        Settings().Edit()!.PutInt("repeat", (int)Repeat)!.Apply();
         if (Player is not null) Player.Repeat = Repeat;
         Raise();
     }
+
+    public void ToggleOnce()
+    {
+        PlayLoopsOnce = !PlayLoopsOnce;
+        Settings().Edit()!.PutBoolean("once", PlayLoopsOnce)!.Apply();
+        if (Player is not null) Player.PlayLoopsOnce = PlayLoopsOnce;
+        Raise();
+    }
+
+    public void Stop()
+    {
+        Player?.Stop();
+        Raise();
+    }
+
+    private ISharedPreferences Settings() => GetSharedPreferences("player", FileCreationMode.Private)!;
 
     private void Raise()
     {
@@ -151,13 +177,21 @@ public sealed class PlayerService : Service
     {
         var title = Player?.Transport.CurrentTrack?.Title ?? Path.GetFileNameWithoutExtension(TapePath) ?? "K7 Mix";
         var tape = Mix?.Title ?? "";
-        _session!.SetMetadata(new MediaMetadata.Builder()
+        if (!ReferenceEquals(_picturedMix, Mix))
+        {
+            _picturedMix = Mix;
+            _picture = Mix is null ? null : Cassette.Picture(Mix, 640);
+        }
+        var about = new MediaMetadata.Builder()
             .PutString(MediaMetadata.MetadataKeyTitle, title)!.PutString(MediaMetadata.MetadataKeyAlbum, tape)!
-            .PutString(MediaMetadata.MetadataKeyArtist, tape)!.Build());
+            .PutString(MediaMetadata.MetadataKeyArtist, tape)!
+            .PutLong(MediaMetadata.MetadataKeyDuration, (long)(Player?.Transport.CurrentTrackSpan.TotalMilliseconds ?? 0))!;
+        if (_picture is not null) about.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, _picture);
+        _session!.SetMetadata(about.Build());
         _session.SetPlaybackState(new PlaybackState.Builder()
             .SetActions(PlaybackState.ActionPlay | PlaybackState.ActionPause | PlaybackState.ActionPlayPause |
                         PlaybackState.ActionSkipToNext | PlaybackState.ActionSkipToPrevious)!
-            .SetState(IsPlaying ? PlaybackStateCode.Playing : PlaybackStateCode.Paused, PlaybackState.PlaybackPositionUnknown, 1f)!
+            .SetState(IsPlaying ? PlaybackStateCode.Playing : PlaybackStateCode.Paused, (long)(Player?.Transport.PositionInSpan.TotalMilliseconds ?? 0), IsPlaying ? 1f : 0f)!
             .Build());
         _session.Active = true;
 
@@ -169,6 +203,7 @@ public sealed class PlayerService : Service
             .AddAction(Button(Resource.Drawable.previous, "Previous", ActionPrevious))!
             .AddAction(IsPlaying ? Button(Resource.Drawable.pause, "Pause", ActionToggle) : Button(Resource.Drawable.play, "Play", ActionToggle))!
             .AddAction(Button(Resource.Drawable.next, "Next", ActionNext))!
+            .SetLargeIcon(_picture)!
             .SetStyle(new Notification.MediaStyle().SetMediaSession(_session.SessionToken)!.SetShowActionsInCompactView(0, 1, 2))!
             .Build()!;
         if (OperatingSystem.IsAndroidVersionAtLeast(29)) StartForeground(NoticeId, notice, ForegroundService.TypeMediaPlayback);

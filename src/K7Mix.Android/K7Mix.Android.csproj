@@ -11,8 +11,8 @@
     <AssemblyName>K7Mix.Android</AssemblyName>
     <ApplicationId>org.tekhnexos.k7mix</ApplicationId>
     <ApplicationTitle>K7 Mix</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
@@ -25,5 +25,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\K7Mix.Core\K7Mix.Core.csproj" />
+    <!-- The desktop's own cassette and title faces. -->
+    <AndroidAsset Include="..\K7Mix\Assets\Cassette\TT-Cassette-Tape.png" Link="Assets\TT-Cassette-Tape.png" />
+    <AndroidAsset Include="..\K7Mix\Assets\TitleFonts\*.ttf" Link="Assets\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

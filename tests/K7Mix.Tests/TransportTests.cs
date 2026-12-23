@@ -430,6 +430,32 @@ public class TransportTests
         Assert.False(t.IsTransitioning);
     }
 
+    [Fact]
+    public void The_listener_can_hear_looping_tracks_once()
+    {
+        var mix = Mix(3, TimeSpan.FromSeconds(10));
+        mix.Tracks[0].Loop = mix.Tracks[1].Loop = true;
+        var t = new MixTransport(mix) { PlayLoopsOnce = true };
+        t.PlayPause();
+        Assert.Equal(10, t.CurrentTrackSpan.TotalSeconds, 3);
+        Assert.Null(t.LoopMarker);
+        t.Advance(TimeSpan.FromSeconds(12));
+        Assert.Equal(1, t.CurrentTrackIndex);
+        Assert.Equal(12, t.MixPosition.TotalSeconds, 3);
+
+        // Back to twice while the first pass runs: this track takes its repeat again.
+        t.PlayLoopsOnce = false;
+        t.Advance(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, t.CurrentTrackIndex);
+        Assert.True(t.OnLoopRepeat);
+
+        // Once again, during the repeat: it plays to its end and moves on.
+        t.PlayLoopsOnce = true;
+        Assert.Equal(2, t.PositionInSpan.TotalSeconds, 3);
+        t.Advance(TimeSpan.FromSeconds(9));
+        Assert.Equal(2, t.CurrentTrackIndex);
+    }
+
     private static MixDocument Mix(int tracks, TimeSpan duration)
     {
         var mix = new MixDocument { Title = "Test" };

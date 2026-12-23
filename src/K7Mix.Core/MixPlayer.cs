@@ -120,6 +120,17 @@ public sealed class MixPlayer : IDisposable
         }
     }
 
+    /// <summary>Plays looping tracks once instead of twice. Takes effect at once.</summary>
+    public bool PlayLoopsOnce
+    {
+        get { lock (_gate) return _transport.PlayLoopsOnce; }
+        set
+        {
+            lock (_gate) _transport.PlayLoopsOnce = value;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public bool Next() => Request(() => _transport.Next());
 
     public bool Previous() => Request(() => _transport.Previous());

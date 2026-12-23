@@ -57,6 +57,15 @@ public sealed class MixTransport
     /// <summary>The listener's loop setting. Authored <see cref="MixTrack.Loop"/> repeats still apply in every mode.</summary>
     public RepeatMode Repeat { get; set; } = RepeatMode.Tape;
 
+    /// <summary>
+    /// The listener's choice to hear a looping track once instead of twice. It can
+    /// change at any moment: a track in its first pass then moves on at its end.
+    /// </summary>
+    public bool PlayLoopsOnce { get; set; }
+
+    private bool Repeats(MixTrack track) => track.Loop && !PlayLoopsOnce;
+    private TimeSpan SpanOf(MixTrack track) => Repeats(track) ? track.TapeSpan : track.Duration;
+
     private bool IsLastTrack => _mix.NextIndex(_index) <= _index;
     public bool IsPlaying => _state == TransportState.Playing;
     public bool IsTransitioning => _inTransition;
@@ -77,7 +86,7 @@ public sealed class MixTransport
     /// How long the current track occupies the tape: twice its duration when it
     /// loops, so a progress bar covers the repeat instead of snapping back.
     /// </summary>
-    public TimeSpan CurrentTrackSpan => CurrentTrack?.TapeSpan ?? TimeSpan.Zero;
+    public TimeSpan CurrentTrackSpan => CurrentTrack is { } track ? SpanOf(track) : TimeSpan.Zero;
 
     /// <summary>
     /// The playhead measured against <see cref="CurrentTrackSpan"/>, so the second
@@ -89,7 +98,7 @@ public sealed class MixTransport
         {
             var track = CurrentTrack;
             if (track is null) return TimeSpan.Zero;
-            return track.Loop && _loopPlayed ? track.Duration + _positionOnTrack : _positionOnTrack;
+            return Repeats(track) && _loopPlayed ? track.Duration + _positionOnTrack : _positionOnTrack;
         }
     }
 
@@ -97,10 +106,10 @@ public sealed class MixTransport
     /// Where along the progress bar the repeat begins, or null when the track does
     /// not loop. Always the midpoint: the repeat plays the whole track again.
     /// </summary>
-    public double? LoopMarker => CurrentTrack?.Loop == true ? 0.5 : null;
+    public double? LoopMarker => CurrentTrack is { } track && Repeats(track) ? 0.5 : null;
 
     /// <summary>Whether the current track is playing its repeat.</summary>
-    public bool OnLoopRepeat => CurrentTrack?.Loop == true && _loopPlayed;
+    public bool OnLoopRepeat => CurrentTrack is { } track && Repeats(track) && _loopPlayed;
 
     public void PlayPause()
     {
@@ -244,7 +253,7 @@ public sealed class MixTransport
         // A looping track takes its repeat before any boundary is considered. The
         // repeat is seamless, so there is no transition to start early and nothing
         // to hand over to: the playhead simply returns to zero.
-        if (track.Loop && !_loopPlayed)
+        if (Repeats(track) && !_loopPlayed)
         {
             if (delta < remaining)
             {
@@ -258,7 +267,7 @@ public sealed class MixTransport
 
         // With the loop off, the last track is the end of the tape: no transition is
         // started for the loop back, and playback stops where the track ends.
-        if (Repeat == RepeatMode.Off && IsLastTrack && !(track.Loop && !_loopPlayed))
+        if (Repeat == RepeatMode.Off && IsLastTrack)
         {
             if (delta < remaining)
             {
@@ -347,7 +356,7 @@ public sealed class MixTransport
                 return Max(_activeTransition.Duration - _transitionElapsed, TimeSpan.Zero);
             var track = _mix.Tracks[_index];
             var remaining = Max(track.Duration - _positionOnTrack, TimeSpan.Zero);
-            if (track.Loop && !_loopPlayed) return remaining;
+            if (Repeats(track) && !_loopPlayed) return remaining;
             if (Repeat == RepeatMode.Track) return remaining;
             if (Repeat == RepeatMode.Off && IsLastTrack) return remaining;
             var to = _mix.NextIndex(_index);
@@ -409,7 +418,7 @@ public sealed class MixTransport
         var total = TimeSpan.Zero;
         for (var i = 0; i < index && i < _mix.Tracks.Count; i++)
         {
-            total += _mix.Tracks[i].TapeSpan;
+            total += SpanOf(_mix.Tracks[i]);
             // The boundary crossed after track i belongs to track i + 1, which is
             // in range because i is below index and index is inside the list.
             var t = _mix.Tracks[i + 1].TransitionIn;
