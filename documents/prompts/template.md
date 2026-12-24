@@ -66,7 +66,7 @@ The repo is `git@github.com:tsalmeida/K7Mix.git` and work lands on `main` direct
 
 +At the start of every session, **before working on the main request in `## Request` below**, check this database for extra prompts for this project.
 
-Process **only** database rows whose `datapoint_2` is exactly `Pending`; never alter rows marked `Finished`, `Postponed`, or `Draft`. This Pending-only restriction applies **only to rows read from this database**. It does not suppress, replace, or limit the main request supplied below: after completing any applicable Pending database work (or finding none), also carry out the main `## Request`.
+Process **only** database rows whose `datapoint_2` is exactly `Pending`; never alter rows marked `Finished`, `Postponed`, or `Draft`. (One exception: when the request asks for a Drafts Review, that routine, described under Drafts Review below, writes `longtext_3` of `Draft` rows and nothing else.) This Pending-only restriction applies **only to rows read from this database**. It does not suppress, replace, or limit the main request supplied below: after completing any applicable Pending database work (or finding none), also carry out the main `## Request`.
 
 In addition to the request below, there might be extra requests stored in:
 
