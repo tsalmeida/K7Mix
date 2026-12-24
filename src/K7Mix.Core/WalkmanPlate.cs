@@ -54,9 +54,9 @@ public static class WalkmanPlate
 
         private readonly int _width, _height, _cropX, _cropY, _leftFold, _rightFold;
 
-        public TapeBox.Picture Picture { get; }
+        public CassetteBox.Picture Picture { get; }
 
-        public Face(TapeBox.Picture plate, double aspect)
+        public Face(CassetteBox.Picture plate, double aspect)
         {
             (_width, _height) = (plate.Width, plate.Height);
             _cropX = (int)(RimX * _width);
@@ -80,7 +80,7 @@ public static class WalkmanPlate
             for (var y = 0; y < tall; y++)
             for (var n = 0; n < columns.Count; n++)
                 Buffer.BlockCopy(plate.Bgra, ((y + _cropY) * _width + columns[n]) * 4, pixels, (y * columns.Count + n) * 4, 4);
-            Picture = new TapeBox.Picture(pixels, columns.Count, tall);
+            Picture = new CassetteBox.Picture(pixels, columns.Count, tall);
 
             void Fold(int seam, int strip)
             {

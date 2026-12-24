@@ -8,8 +8,11 @@ audio/trk_<id>.ogg     one file per audio track, playback profile
 midi/trk_<id>.mid      one file per MIDI track, the Standard MIDI File itself
 spatial/trk_<id>/…     a spatial track's sources and bed channels, mono Ogg Vorbis
 hrtf/<name>.sofa       the HRTF a spatial track was rendered with
-artwork/front.png      optional
-artwork/back.png       optional
+artwork/front.jpg      optional (front.png in older packages)
+artwork/back.jpg       optional
+artwork/logo.png       optional, a maker's mark on nothing
+box/box.pdf            the box to print, cut and fold
+box/box.webp           the box beside its cassette
 source/entry.md        imported Markdown snapshot (may be stale)
 licenses/NOTICE.txt    packaging is not a licence grant
 licenses/…             accompanying licence documents
@@ -20,6 +23,8 @@ Internal paths and track ids are stable across re-saves. Track ids are assigned 
 `manifest.json` names format `k7m` and a `formatVersion` from 1 to 3. A version beyond the one a reader knows is rejected with a clear message.
 
 Each track carries `transitionIn`, the boundary that brings playback into it, and `loop`, which plays the track through twice before moving on. The first track's `transitionIn` is the loop back from the end of the tape.
+
+The box is described in `cassette-box.md`. Optional fields print it: `subtitle` on the tape; `logo` and `stripes` (a list of colours) in `appearance`; `unlisted: true` on a track that plays but is not printed in the track list, as a passage between two tracks. A reader that does not know them ignores them.
 
 ## Track kinds (version 3)
 

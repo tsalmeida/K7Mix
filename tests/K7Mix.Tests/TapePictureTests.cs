@@ -61,25 +61,49 @@ public class TapePictureTests
     }
 
     [Fact]
-    public void The_box_shows_its_front_and_its_spine_on_an_empty_ground()
+    public void A_passage_between_tracks_is_not_printed_and_the_title_is_not_repeated()
     {
-        static TapeBox.Picture Flat(int w, int h, byte b, byte g, byte r)
-        {
-            var p = new byte[w * h * 4];
-            for (var i = 0; i < p.Length; i += 4) (p[i], p[i + 1], p[i + 2], p[i + 3]) = (b, g, r, 255);
-            return new TapeBox.Picture(p, w, h);
-        }
-        var shot = TapeBox.Render(Flat(100, 64, 0, 0, 220), Flat(100, 12, 220, 0, 0), 240);
+        var mix = Mix(("One", 60), ("Transition 1-2", 30), ("Two", 60));
+        mix.SideBStartTrack = 3;
+        mix.SideALabel = "Nevermind - Side A";
+        mix.SideBLabel = "Nevermind - B";
+        mix.Tracks[1].Unlisted = true;
+        Assert.Equal(["Side A", "One", "", "Side B", "Two"], TrackCard.Lay(mix, 40, s => s.Length).Select(l => l.Text.Replace('\u00A0', ' ')));
+    }
+
+    [Fact]
+    public void The_box_and_the_labels_fit_one_a4_sheet_inside_the_printers_margin()
+    {
+        var (left, top, right, bottom) = CassetteBox.PrintedArea;
+        Assert.True(left >= CassetteBox.PrinterMarginMm && top >= CassetteBox.PrinterMarginMm);
+        Assert.True(right <= CassetteBox.PaperWidthMm - CassetteBox.PrinterMarginMm);
+        Assert.True(bottom <= CassetteBox.PaperHeightMm - 11); // clear of the line at the foot
+        using var outline = CassetteBoxDieline.Outline();
+        using var printed = CassetteBoxDieline.Printed();
+        Assert.Equal(CassetteBoxDieline.SheetWidth, outline.TightBounds.Width, 1);
+        Assert.Equal(CassetteBoxDieline.SheetHeight, outline.TightBounds.Height, 1);
+        Assert.Equal(CassetteBoxDieline.SheetWidth + 2 * CassetteBoxDieline.Bleed, printed.TightBounds.Width, 1);
+        Assert.True(CassetteBoxDieline.Width > CassetteLayout.CassetteHeightMm && CassetteBoxDieline.Height > CassetteLayout.CassetteWidthMm
+                    && CassetteBoxDieline.Depth > CassetteLayout.CassetteThicknessMm);
+    }
+
+    [Fact]
+    public void The_box_stands_beside_its_tape_on_an_empty_ground()
+    {
+        var mix = Mix(("One", 60));
+        mix.Appearance.StickerColor = new HexColor(220, 0, 0);
+        mix.Appearance.TapeColor = new HexColor(0, 0, 220);
+        var shot = CassetteBox.Pair(mix, 300);
         int red = 0, blue = 0;
         for (var i = 0; i < shot.Bgra.Length; i += 4)
         {
             if (shot.Bgra[i + 3] < 250) continue;
             if (shot.Bgra[i + 2] > shot.Bgra[i] + 100) red++;
-            if (shot.Bgra[i] > shot.Bgra[i + 2] + 100) blue++;
+            if (shot.Bgra[i] > shot.Bgra[i + 2] + 80) blue++;
         }
         var all = shot.Width * shot.Height;
-        Assert.InRange(red, all * 0.25, all * 0.7);
-        Assert.InRange(blue, all * 0.025, red / 3);
+        Assert.InRange(red, all * 0.12, all * 0.5);
+        Assert.InRange(blue, all * 0.12, all * 0.5);
         foreach (var corner in new[] { 0, shot.Width - 1, all - shot.Width, all - 1 })
             Assert.True(shot.Bgra[corner * 4 + 3] < 40);
     }
@@ -97,7 +121,7 @@ public class TapePictureTests
         Mark(WalkmanPlate.RightReel.X, WalkmanPlate.RightReel.Y, 22);
         foreach (var k in WalkmanPlate.Keys) Mark((k.Left + k.Right) / 2, (k.Top + k.Bottom) / 2, (byte)(100 + k.Key));
 
-        var face = new WalkmanPlate.Face(new TapeBox.Picture(plate, 900, 521), aspect);
+        var face = new WalkmanPlate.Face(new CassetteBox.Picture(plate, 900, 521), aspect);
         var (w, h) = (face.Picture.Width, face.Picture.Height);
         if (aspect is > 1.75 and < 2.3) Assert.Equal(aspect, w / (double)h, 1);
         int At(double x, double y) => Enumerable.Range(-1, 3).SelectMany(dx => Enumerable.Range(-1, 3), (dx, dy) =>

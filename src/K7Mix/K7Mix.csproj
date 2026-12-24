@@ -28,8 +28,6 @@
     <AvaloniaResource Include="Assets\**" />
     <!-- The games' Walkman, which is not in the public repository. Without it the box does not open into it. -->
     <AvaloniaResource Include="$(WalkmanPicture)" Link="Assets\Walkman\walkman-large.png" Condition="Exists('$(WalkmanPicture)')" />
-    <EmbeddedResource Include="..\..\templates\*.typ" LogicalName="K7Mix.Templates.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\templates\fonts\*" LogicalName="K7Mix.TemplateFonts.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

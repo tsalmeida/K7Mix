@@ -200,10 +200,7 @@ public static class K7mPackage
             track.EncodedProfile = PlaybackProfile.Id;
         }
 
-        mix.Appearance.FrontArtworkPath = PackOptionalImage(
-            zip, mix.Appearance.FrontArtworkPath, "artwork/front.png", JewelCaseLayout.FrontArtAspect);
-        mix.Appearance.BackArtworkPath = PackOptionalImage(
-            zip, mix.Appearance.BackArtworkPath, "artwork/back.png", JewelCaseLayout.BackArtAspect);
+        PackBox(mix, zip);
 
         if (!string.IsNullOrWhiteSpace(mix.LicenseDocumentPath) && File.Exists(mix.LicenseDocumentPath))
         {
@@ -312,17 +309,82 @@ public static class K7mPackage
         track.Spatial = packed;
     }
 
+    public const string BoxPrintName = "box/box.pdf", BoxPictureName = "box/box.webp";
+
     /// <summary>
-    /// Packs artwork already cropped to the panel it prints on, so the package and
-    /// the printed insert agree and nothing downstream has to guess at the framing.
-    /// Cropping an image that is already at the target proportion keeps all of it,
-    /// which is what makes re-saving a package leave the artwork alone.
+    /// The artwork, no larger than print needs, and the box made from it: the sheet to
+    /// print and fold, and the picture of the box with its tape. A few hundred kilobytes.
     /// </summary>
-    private static string? PackOptionalImage(ZipArchive zip, string? path, string dest, double aspect)
+    private static void PackBox(MixDocument mix, ZipArchive zip)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
-        WriteBytes(zip, dest, ArtworkCrop.CropToPng(path, aspect));
-        return dest;
+        var look = mix.Appearance;
+        // The box is drawn from the pictures where they are now, before the paths point into the package.
+        var sheet = CassetteBox.Pdf(mix);
+        var picture = CassetteBox.PairWebp(mix, 1000);
+        look.FrontArtworkPath = Pack(look.FrontArtworkPath, "artwork/front.jpg", ArtworkCrop.ForPrint);
+        look.BackArtworkPath = Pack(look.BackArtworkPath, "artwork/back.jpg", ArtworkCrop.ForPrint);
+        look.LogoPath = Pack(look.LogoPath, "artwork/logo.png", File.ReadAllBytes);
+        WriteBytes(zip, BoxPrintName, sheet);
+        WriteBytes(zip, BoxPictureName, picture);
+
+        string? Pack(string? path, string name, Func<string, byte[]> read)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
+            WriteBytes(zip, name, read(path));
+            return name;
+        }
+    }
+
+    /// <summary>
+    /// Makes a finished tape's box again from what the tape holds, and puts it in the
+    /// file. The audio is not touched, and a locked tape is refused.
+    /// </summary>
+    public static void RefreshBox(string path)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "k7mix-box-" + Guid.NewGuid().ToString("N"));
+        var temp = path + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            var mix = OpenForBox(path, folder);
+            if (mix.Locked) throw new MixValidationException("This mix is locked.");
+            File.Copy(path, temp);
+            using (var zip = ZipFile.Open(temp, ZipArchiveMode.Update))
+            {
+                foreach (var old in zip.Entries.Where(IsBox).ToList()) old.Delete();
+                PackBox(mix, zip);
+                using var reader = new StreamReader(zip.GetEntry(ManifestName)!.Open(), Encoding.UTF8);
+                var manifest = System.Text.Json.Nodes.JsonNode.Parse(reader.ReadToEnd())!;
+                reader.Dispose();
+                var written = JsonSerializer.SerializeToNode(ManifestDto.From(mix), JsonOptions)!;
+                manifest["appearance"] = written["appearance"]!.DeepClone(); // the artwork's names; the rest stays as it was
+                zip.GetEntry(ManifestName)!.Delete();
+                WriteText(zip, ManifestName, manifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            }
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>The tape's title, colours, tracks and pictures, without unpacking its audio.</summary>
+    public static MixDocument OpenForBox(string path, string folder)
+    {
+        using var zip = ZipFile.OpenRead(path);
+        Directory.CreateDirectory(folder);
+        foreach (var entry in zip.Entries.Where(e => IsBox(e) && e.Name.Length > 0))
+            entry.ExtractToFile(Path.Combine(Directory.CreateDirectory(Path.Combine(folder, Path.GetDirectoryName(entry.FullName)!)).FullName, entry.Name), overwrite: true);
+        using var json = zip.GetEntry(ManifestName)?.Open()
+            ?? throw new MixValidationException("This file is not a .k7m package: manifest.json is missing.");
+        return JsonSerializer.Deserialize<ManifestDto>(json, JsonOptions)!.ToDocument(folder);
+    }
+
+    private static bool IsBox(ZipArchiveEntry entry)
+    {
+        var parts = entry.FullName.Split('/');
+        return parts.Length == 2 && (parts[0] is "artwork" or "box") && parts[1] == entry.Name && entry.Name is not (".." or ".");
     }
 
     private static string? AbsoluteFrom(string? root, string? relative)
@@ -356,6 +418,7 @@ internal sealed class ManifestDto
     public int FormatVersion { get; set; } = MixDocument.ManifestVersion;
     public bool Locked { get; set; }
     public string Title { get; set; } = "";
+    public string? Subtitle { get; set; }
     public string? Description { get; set; }
     public string? SourceUrl { get; set; }
     public string? License { get; set; }
@@ -374,6 +437,7 @@ internal sealed class ManifestDto
         FormatVersion = mix.RequiredVersion,
         Locked = mix.Locked,
         Title = mix.Title,
+        Subtitle = string.IsNullOrWhiteSpace(mix.Subtitle) ? null : mix.Subtitle,
         Description = mix.Description,
         SourceUrl = mix.SourceUrl,
         License = mix.License,
@@ -390,6 +454,8 @@ internal sealed class ManifestDto
             StickerColor = mix.Appearance.StickerColor.ToHex(),
             FrontArtwork = mix.Appearance.FrontArtworkPath,
             BackArtwork = mix.Appearance.BackArtworkPath,
+            Logo = mix.Appearance.LogoPath,
+            Stripes = mix.Appearance.Stripes.Count == 0 ? null : mix.Appearance.Stripes.Select(c => c.ToHex()).ToList(),
         },
         Tracks = mix.Tracks.Select(t => new TrackDto
         {
@@ -408,6 +474,7 @@ internal sealed class ManifestDto
             EncodedProfile = t.IsMidi ? null : t.EncodedProfile,
             TransitionIn = t.TransitionIn.ToToken(),
             Loop = t.Loop,
+            Unlisted = t.Unlisted ? true : null,
             GainDb = t.GainDb == 0 ? null : t.GainDb,
             Spatial = t.Spatial,
         }).ToList(),
@@ -420,6 +487,7 @@ internal sealed class ManifestDto
         var mix = new MixDocument
         {
             Title = Title,
+            Subtitle = Subtitle ?? "",
             Description = Description ?? "",
             SourceUrl = SourceUrl ?? "",
             License = License ?? "",
@@ -438,6 +506,8 @@ internal sealed class ManifestDto
         mix.Appearance.StickerColor = HexColor.Parse(Appearance.StickerColor ?? "#CDBA9E", "stickerColor");
         mix.Appearance.FrontArtworkPath = Combine(root, Appearance.FrontArtwork);
         mix.Appearance.BackArtworkPath = Combine(root, Appearance.BackArtwork);
+        mix.Appearance.LogoPath = Combine(root, Appearance.Logo);
+        mix.Appearance.Stripes.AddRange((Appearance.Stripes ?? []).Select(s => HexColor.Parse(s, "stripes")));
         foreach (var kv in UnknownFields) mix.UnknownFields[kv.Key] = kv.Value;
         mix.LicenseDocuments.AddRange(LicenseDocuments);
         foreach (var t in Tracks)
@@ -457,6 +527,7 @@ internal sealed class ManifestDto
                 Duration = TimeSpan.FromSeconds(t.DurationSeconds),
                 TransitionIn = TransitionParser.Parse(t.TransitionIn, mix.Tracks.Count),
                 Loop = t.Loop,
+                Unlisted = t.Unlisted ?? false,
                 PackagedAudioPath = file,
                 OriginalSourcePath = Combine(root, file),
                 SourceExtension = t.SourceExtension,
@@ -524,6 +595,12 @@ internal sealed class AppearanceDto
     public string? StickerColor { get; set; }
     public string? FrontArtwork { get; set; }
     public string? BackArtwork { get; set; }
+
+    /// <summary>A maker's mark for the box: a PNG on nothing.</summary>
+    public string? Logo { get; set; }
+
+    /// <summary>The colours of the stripes on the box and the label.</summary>
+    public List<string>? Stripes { get; set; }
 }
 
 internal sealed class TrackDto
@@ -555,6 +632,9 @@ internal sealed class TrackDto
 
     /// <summary>Play this track through twice before moving on.</summary>
     public bool Loop { get; set; }
+
+    /// <summary>Plays, but is not printed in the track list.</summary>
+    public bool? Unlisted { get; set; }
 
     /// <summary>A spatial track's scene (see spatial-audio.md); its audio is the binaural render.</summary>
     public SpatialScene? Spatial { get; set; }

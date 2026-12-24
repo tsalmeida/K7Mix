@@ -20,16 +20,18 @@ public static class TrackCard
         var dot = Math.Max(0.5, measure("."));
         // Room for the longest time and a few dots before it, on every line, so titles all break at one place.
         var times = mix.Tracks.Select(t => MixValidator.FormatMinutes(t.Duration)).ToList();
-        var timeWidth = times.Count == 0 ? 0 : times.Max(measure);
+        var listed = Enumerable.Range(0, mix.Tracks.Count).Where(i => !mix.Tracks[i].Unlisted).ToList();
+        var timeWidth = listed.Count == 0 ? 0 : listed.Max(i => measure(times[i]));
         var room = Math.Max(width * 0.3, width - timeWidth - dot * 4);
         var sides = mix.SideBStartTrack is { } b && b > 1 && b <= mix.Tracks.Count;
 
-        for (var i = 0; i < mix.Tracks.Count; i++)
+        for (var n0 = 0; n0 < listed.Count; n0++)
         {
-            if (sides && (i == 0 || mix.SideOf(i) != mix.SideOf(i - 1)))
+            var i = listed[n0];
+            if (sides && (n0 == 0 || mix.SideOf(i) != mix.SideOf(listed[n0 - 1])))
             {
-                if (i > 0) lines.Add(new Line("", true, false, "", 0, "", 0));
-                var name = mix.SideLabelOf(i) is { Length: > 0 } label ? label.Trim() : mix.SideOf(i) == 0 ? "Side A" : "Side B";
+                if (n0 > 0) lines.Add(new Line("", true, false, "", 0, "", 0));
+                var name = SideName(mix, i);
                 // "Side A" stays in one piece when the heading takes two lines.
                 if (name.LastIndexOf(' ') is > 0 and var gap && name.Length - gap <= 3) name = name[..gap] + '\u00A0' + name[(gap + 1)..];
                 var side = Wrap(name, width, measure);
@@ -49,8 +51,24 @@ public static class TrackCard
         return lines;
     }
 
-    private static List<string> Wrap(string text, double width, Func<string, double> measure)
+    /// <summary>A side's own name: "Side A" for one labelled only with the tape's title, which is already on the card.</summary>
+    private static string SideName(MixDocument mix, int track)
     {
+        var plain = mix.SideOf(track) == 0 ? "Side A" : "Side B";
+        var label = mix.SideLabelOf(track).Trim();
+        var title = mix.Title.Trim();
+        if (title.Length > 0 && label.StartsWith(title, StringComparison.OrdinalIgnoreCase) &&
+            (label.Length == title.Length || !char.IsLetterOrDigit(label[title.Length])))
+            label = label[title.Length..].Trim(' ', '-', '\u2013', '\u2014', ':', ',');
+        return label.Length <= 1 ? plain : label;
+    }
+
+    private static List<string> Wrap(string text, double width, Func<string, double> measure) => Wrap(text, width, measure, out _);
+
+    /// <param name="broken">Whether a word had to be cut in two.</param>
+    internal static List<string> Wrap(string text, double width, Func<string, double> measure, out bool broken)
+    {
+        broken = false;
         var lines = new List<string>();
         var line = "";
         foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -63,6 +81,7 @@ public static class TrackCard
             {
                 var fits = line.Length - 1;
                 while (fits > 1 && measure(line[..fits]) > width) fits--;
+                broken = true;
                 lines.Add(line[..fits]);
                 line = line[fits..];
             }

@@ -2,7 +2,7 @@
 
 **Cassette-style mixes for games, packaged as unencrypted `.k7m` files.**
 
-K7 Mix makes mixtapes the way a cassette made them: two sides, a running order, a transition into every track, a tape colour, a sticker and a hand-picked title face, and a jewel-case insert to print. The result is one self-contained `.k7m` file that K7 Mix plays like a tape, and that a game can play as its soundtrack. The first consumer is Running Wild.
+K7 Mix makes mixtapes the way a cassette made them: two sides, a running order, a transition into every track, a tape colour, a sticker and a hand-picked title face, and a box to print and fold. The result is one self-contained `.k7m` file that K7 Mix plays like a tape, and that a game can play as its soundtrack. The first consumer is Running Wild.
 
 Rose icon (`#ec003f`, Tailwind rose-600). A Tekhnexos companion app for Windows, C# and Avalonia, open source under the MIT licence.
 
@@ -51,15 +51,15 @@ Each mix has:
 - a sticker colour
 - a title colour
 - a title, drawn in one of four bundled faces: **Cousine**, **Roboto**, **Rock Salt**, **Fixedsys**
-- optional front and back artwork, cropped to the cassette-face proportion (100.4 × 63.8 mm, IEC 60094-1)
+- optional front and back artwork, a subtitle, a mark and stripes for the box
 
-Those identifiers, font files and measurements are shared with Running Wild so a title looks the same in the app, in the game, and on the printed insert. After the four bundled faces (Cousine, Roboto, Rock Salt, Fixedsys) the Font list holds every standard Logarktos font from `L:\Sync\logarktos-fonts.json`, installed for the user by `L:\Sync\Install-LogarktosFonts.ps1`, when that catalog is present; without it the list is the four bundled faces. Those are set by family name on screen and on the insert, the package records the family beside the id so the mix opens on a computer without the catalog, and a game that does not carry the face shows the title in Roboto. The cassette sticker is not the jewel-case insert.
+Those identifiers, font files and measurements are shared with Running Wild so a title looks the same in the app, in the game, and on the printed box. After the four bundled faces (Cousine, Roboto, Rock Salt, Fixedsys) the Font list holds every standard Logarktos font from `L:\Sync\logarktos-fonts.json`, installed for the user by `L:\Sync\Install-LogarktosFonts.ps1`, when that catalog is present; without it the list is the four bundled faces. Those are set by family name on screen and on the box, the package records the family beside the id so the mix opens on a computer without the catalog, and a game that does not carry the face shows the title in Roboto.
 
-Print **Print insert** for a Typst PDF at actual size, with crop marks, folds, spine, safe areas, J-card and the two cassette labels.
+**Print box** writes a PDF at actual size: the box to cut and fold, with the track list on its back, and the two cassette labels, on one A4 page. Every saved tape also carries it. See [documents/formats/cassette-box.md](documents/formats/cassette-box.md).
 
 An opened tape shows its box in 3D and its tracks as they are printed on the back of a tape; the pencil above them opens the list that edits. See [documents/tape-pictures.md](documents/tape-pictures.md).
 
-The top bar is icons named in their tooltips, in the site's three zones: Open (amber) and Import Markdown (orange) on the left; Save (lime), Save locked copy (violet) and Print insert (pink) in the centre; New mix (emerald) on the right. It is a copy of CompanionKit's `TopBar` in `Views/TopBar.cs`, because a plain clone builds without the kit; keep the two the same. The window explains nothing on screen, and the status bar appears only when an action has something to say.
+The top bar is icons named in their tooltips, in the site's three zones: Open (amber) and Import Markdown (orange) on the left; Save (lime), Save locked copy (violet) and Print box (pink) in the centre; New mix (emerald) on the right. It is a copy of CompanionKit's `TopBar` in `Views/TopBar.cs`, because a plain clone builds without the kit; keep the two the same. The window explains nothing on screen, and the status bar appears only when an action has something to say.
 
 ---
 
@@ -95,7 +95,7 @@ dotnet test  K7Mix.slnx -c Release
 dotnet publish src\K7Mix\K7Mix.csproj -c Release -r win-x64 --self-contained true -o publish
 ```
 
-Requirements: [.NET 9 SDK](https://dotnet.microsoft.com/download). Encoding packaged audio needs `ffmpeg` with libvorbis on `PATH`. Printing the insert needs `typst` on `PATH`. On the author's machine the build also picks up CompanionKit, the family's private UI kit, when it sits beside the repository, and the Description box then takes Vim motions; without it the box is a plain text box and nothing else changes.
+Requirements: [.NET 9 SDK](https://dotnet.microsoft.com/download). Encoding packaged audio needs `ffmpeg` with libvorbis on `PATH`. On the author's machine the build also picks up CompanionKit, the family's private UI kit, when it sits beside the repository, and the Description box then takes Vim motions; without it the box is a plain text box and nothing else changes.
 
 ---
 

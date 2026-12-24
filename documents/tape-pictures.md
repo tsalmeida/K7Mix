@@ -1,10 +1,10 @@
 # The box, the Walkman and the printed tracks
 
-Three pictures of a tape, the same on the desktop and on Android. `K7Mix.Core` makes them from raw pixels; each app only paints the letters and shows the result.
+Three pictures of a tape, the same on the desktop and on Android. `K7Mix.Core` makes them; each app shows the result, and letters the tracks and the turning cassette itself.
 
-- **The box** (`TapeBox`) follows the tuck boxes' packshot in Eidokanon (`TuckBoxPictures.BoxShot`, used by Project Releases): front, side and lid from a little above, a soft shadow, no background. A tape's box is clear plastic round a printed card, so it is traced instead of laid: a rounded clear shell of the Norelco size in `JewelCaseLayout`, the front card (the front picture, or the title on the sticker colour) and the spine (the title on the tape colour) behind it, and a smoked tray. The spine lies along the long edge, as in a real box. The printed insert still has it along the short edge.
+- **The box** (`CassetteBox`) is the printed card box in 3D, turned as Eidokanon's tuck boxes are, with the cassette standing before it. It is drawn with Skia from the same faces the PDF prints (`formats/cassette-box.md`), so what is shown is what folds.
 - **The Walkman** (`WalkmanPlate`) is the games' own (`game-integration/K7Mix-in-games.md`), with the tape's shell colour in the window and the hubs turning. `WalkmanPlate.Face` grows it to a phone's screen by mirroring strips of its leather, so nothing is stretched. The keys are eject, stop, play, previous and next.
-- **The tracks** (`TrackCard`) are printed in the tape's title face and colours: title, dots, time. Dots and times stand in columns. On the phone a face that is only on the computer becomes Cousine.
+- **The tracks** (`TrackCard`) are printed in the tape's title face and colours: title, dots, time. A track marked `unlisted` is left off. Dots and times stand in columns. On the phone a face that is only on the computer becomes Cousine.
 
 ## The Walkman's picture is not in this repository
 

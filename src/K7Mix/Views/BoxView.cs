@@ -8,7 +8,7 @@ using K7Mix.Core;
 
 namespace K7Mix.Views;
 
-/// <summary>The tape in its box, or the Walkman playing it, whose reels turn with the tape.</summary>
+/// <summary>The tape and its box, or the Walkman playing it, whose reels turn with the tape.</summary>
 public sealed class BoxView : Control
 {
     private const double SecondsPerTurn = 3.2;
@@ -71,7 +71,8 @@ public sealed class BoxView : Control
     private async void Redraw()
     {
         var look = _mix.Appearance;
-        var key = string.Join("\n", _mix.Title, look.Font.Id, look.TextColor, look.TapeColor, look.StickerColor, look.FrontArtworkPath);
+        var key = string.Join("\n", _mix.Title, look.Font.Id, look.TextColor, look.TapeColor, look.StickerColor, look.FrontArtworkPath,
+            look.LogoPath, _mix.Subtitle, string.Join(",", look.Stripes));
         if (key == _drawn) return;
         _drawn = key;
         var order = ++_order;
@@ -82,8 +83,8 @@ public sealed class BoxView : Control
                 _walkman = TapeArt.Walkman(look.TapeColor);
                 _walkmanTape = look.TapeColor;
             }
-            var (front, spine) = (TapeArt.Front(_mix), TapeArt.Spine(_mix));
-            var shot = await Task.Run(() => TapeBox.Render(front, spine, 960));
+            var mix = _mix.Clone();
+            var shot = await Task.Run(() => CassetteBox.Pair(mix, 960));
             if (order != _order) return; // the mix changed meanwhile
             _box = TapeArt.ToBitmap(shot.Bgra, shot.Width, shot.Height);
             InvalidateVisual();

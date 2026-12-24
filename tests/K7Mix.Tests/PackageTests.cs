@@ -49,6 +49,50 @@ public class PackageTests
     }
 
     [Fact]
+    public void A_saved_tape_carries_its_box_and_redrawing_it_leaves_the_audio_alone()
+    {
+        var work = Path.Combine(Path.GetTempPath(), "k7mix-box-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+        var wav = TestAudio.SineWav(work, "track.wav", 0.4);
+        var art = Path.Combine(work, "art.png");
+        using (var picture = new SkiaSharp.SKBitmap(2000, 2000))
+        {
+            picture.Erase(SkiaSharp.SKColors.Teal);
+            using var file = File.Create(art);
+            picture.Encode(file, SkiaSharp.SKEncodedImageFormat.Png, 100);
+        }
+        var mix = new MixDocument { Title = "Boxed", Subtitle = "Second line" };
+        mix.Appearance.FrontArtworkPath = art;
+        mix.Appearance.Stripes.Add(HexColor.Parse("#60BC55", "stripes"));
+        mix.Tracks.Add(new MixTrack { Title = "One", Codename = "one", Unlisted = true, Duration = TimeSpan.FromSeconds(0.4), OriginalSourcePath = wav });
+        var path = Path.Combine(work, "boxed.k7m");
+        K7mPackage.Save(mix, path, lockedCopy: false, new CopyAudioEncoder());
+
+        static Dictionary<string, byte[]> Read(string path)
+        {
+            using var zip = ZipFile.OpenRead(path);
+            return zip.Entries.ToDictionary(e => e.FullName, e => { using var m = new MemoryStream(); using var s = e.Open(); s.CopyTo(m); return m.ToArray(); });
+        }
+        var saved = Read(path);
+        Assert.Equal("%PDF"u8.ToArray(), saved[K7mPackage.BoxPrintName][..4]);
+        Assert.True(saved[K7mPackage.BoxPictureName].Length > 1000);
+
+        K7mPackage.RefreshBox(path);
+        var redrawn = Read(path);
+        Assert.Equal(saved.Keys.Order(), redrawn.Keys.Order());
+        foreach (var name in saved.Keys.Where(k => k.StartsWith("audio/") || k.StartsWith("artwork/"))) Assert.Equal(saved[name], redrawn[name]);
+
+        var loaded = K7mPackage.Load(path, Path.Combine(work, "open"));
+        Assert.Equal("Second line", loaded.Subtitle);
+        Assert.True(loaded.Tracks[0].Unlisted);
+        Assert.Equal("#60BC55", loaded.Appearance.Stripes.Single().ToHex());
+        Assert.True(File.Exists(loaded.Appearance.FrontArtworkPath));
+
+        K7mPackage.Save(loaded, path, lockedCopy: true, new CopyAudioEncoder());
+        Assert.Throws<MixValidationException>(() => K7mPackage.RefreshBox(path));
+    }
+
+    [Fact]
     public void A_version_1_package_moves_each_transition_onto_the_track_it_leads_into()
     {
         var work = Path.Combine(Path.GetTempPath(), "k7mix-v1-" + Guid.NewGuid().ToString("N"));

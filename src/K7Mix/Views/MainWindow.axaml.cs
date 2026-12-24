@@ -513,24 +513,21 @@ public partial class MainWindow : Window
         ReadMetadata();
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Printable jewel-case insert",
-            SuggestedFileName = Sanitize(_mix.Title) + "-insert.pdf",
+            Title = "Print box",
+            SuggestedFileName = Sanitize(_mix.Title) + " - box.pdf",
             FileTypeChoices = [new FilePickerFileType("PDF") { Patterns = ["*.pdf"] }],
         });
         var path = file?.TryGetLocalPath();
         if (path is null) return;
         try
         {
-            var templates = TemplateSeed.Ensure();
-            var typ = Path.Combine(templates, "jewel-case-insert.typ");
-            var data = InsertRenderer.BuildTypstData(
-                _mix, _mix.Appearance.FrontArtworkPath, _mix.Appearance.BackArtworkPath);
-            InsertRenderer.Compile(typ, data, path, Path.Combine(templates, "fonts"));
+            var mix = _mix.Clone();
+            await File.WriteAllBytesAsync(path, await Task.Run(() => CassetteBox.Pdf(mix)));
             StatusText.Text = $"Wrote {Path.GetFileName(path)} at actual size.";
         }
         catch (Exception ex)
         {
-            AppLog.Error("Print insert", ex);
+            AppLog.Error("Print box", ex);
             StatusText.Text = ex.Message;
         }
     }

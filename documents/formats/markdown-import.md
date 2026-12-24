@@ -14,7 +14,7 @@ A **dictionary** export (level-one dictionary title, level-two entry title, leve
 
 | Heading | Maps to |
 | --- | --- |
-| Description | Mix description (printed on the insert) |
+| Description | Mix description (kept with the tape) |
 | Link | Mix source URL |
 | Text for side A | Side A label (falls back to the mix title when blank) |
 | Text for side B | Side B label (falls back to the mix title when blank) |
@@ -25,8 +25,8 @@ A **dictionary** export (level-one dictionary title, level-two entry title, leve
 | License | Mix-level licence information |
 | Transitions in csv format | One transition per track, the one leading into it |
 | Tracks in csv format | Ordered tracks (extension; see below) |
-| Front artwork | Relative path to front jewel-case art |
-| Back artwork | Relative path to back jewel-case art |
+| Front artwork | Relative path to the picture on the box's front |
+| Back artwork | Relative path to the picture on the box's back |
 | Side B starting track | One-based index of the first track on side B |
 
 Missing optional fields take defaults: Roboto, text `#000000`, tape `#1E1E22`, sticker `#CDBA9E`, all tracks on side A, no artwork, no tracks.

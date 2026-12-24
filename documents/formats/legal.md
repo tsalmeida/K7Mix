@@ -11,10 +11,10 @@ The `.k7m` lock is application behaviour. It is not encryption and not a guarant
 ## What authors still have to do
 
 - Confirm that each track's licence covers the intended game use and distribution **before** shipping the package.
-- Keep attribution in the mix, on the insert, and in the game where the licence requires it (Creative Commons BY, many royalty-free libraries).
+- Keep attribution in the mix, on the box, and in the game where the licence requires it (Creative Commons BY, many royalty-free libraries).
 - Do not ship a mix marked **Non-Commercial Use Only** with a commercial game unless a separate licence says otherwise.
 - Keep licence documents with the mix. K7 Mix copies them into `licenses/` when asked; stripping them is a choice the author would have to make elsewhere.
-- Title fonts (Cousine, Roboto, Rock Salt, Fixedsys) have their own notices in `src/K7Mix/Assets/TitleFonts/`. Bundling those faces in the app and in a printed insert follows those notices. The other standard Logarktos fonts are not bundled; each one's licence is beside it in `L:\Library\Assets\Fonts`. It does not license the music.
+- Title fonts (Cousine, Roboto, Rock Salt, Fixedsys) have their own notices in `src/K7Mix/Assets/TitleFonts/`. Bundling those faces in the app and on a printed box follows those notices. The other standard Logarktos fonts are not bundled; each one's licence is beside it in `L:\Library\Assets\Fonts`. It does not license the music.
 - A MIDI track ships the MIDI file itself, so the file's own licence (and the composition's) governs the package exactly as a recording's would. Keep its attribution in the track's licence and source fields. A MIDI file packed as audio is rendered through the bundled piano; that render is a new audio file, but the MIDI edition and the composition keep their own licences.
 
 ## Other requirements worth keeping in view

@@ -10,6 +10,12 @@ public sealed class MixAppearance
     public HexColor StickerColor { get; set; } = new(0xCD, 0xBA, 0x9E);
     public string? FrontArtworkPath { get; set; }
     public string? BackArtworkPath { get; set; }
+
+    /// <summary>A maker's mark for the box, on nothing.</summary>
+    public string? LogoPath { get; set; }
+
+    /// <summary>The stripes printed on the box and the label. None: the tape's colour and the title's.</summary>
+    public List<HexColor> Stripes { get; } = [];
 }
 
 /// <summary>
@@ -47,6 +53,9 @@ public sealed class MixTrack
     /// different tracks and the repeat crosses no such boundary.
     /// </summary>
     public bool Loop { get; set; }
+
+    /// <summary>Left off the printed track list, as a passage between two tracks is. It still plays.</summary>
+    public bool Unlisted { get; set; }
 
     /// <summary>How long this track occupies the tape, counting the repeat.</summary>
     public TimeSpan TapeSpan => Loop ? Duration + Duration : Duration;
@@ -145,6 +154,8 @@ public sealed class MixDocument
     public const string FormatName = "k7m";
 
     public string Title { get; set; } = "Untitled mix";
+    /// <summary>A second line for the box's front, when the title needs one.</summary>
+    public string Subtitle { get; set; } = "";
     public string Description { get; set; } = "";
     public string SourceUrl { get; set; } = "";
     public string License { get; set; } = "";
@@ -208,6 +219,7 @@ public sealed class MixDocument
         var copy = new MixDocument
         {
             Title = Title,
+            Subtitle = Subtitle,
             Description = Description,
             SourceUrl = SourceUrl,
             License = License,
@@ -224,6 +236,8 @@ public sealed class MixDocument
         copy.Appearance.StickerColor = Appearance.StickerColor;
         copy.Appearance.FrontArtworkPath = Appearance.FrontArtworkPath;
         copy.Appearance.BackArtworkPath = Appearance.BackArtworkPath;
+        copy.Appearance.LogoPath = Appearance.LogoPath;
+        copy.Appearance.Stripes.AddRange(Appearance.Stripes);
         foreach (var kv in UnknownFields) copy.UnknownFields[kv.Key] = kv.Value;
         copy.LicenseDocuments.AddRange(LicenseDocuments);
         foreach (var track in Tracks)
@@ -239,6 +253,7 @@ public sealed class MixDocument
                 Duration = track.Duration,
                 TransitionIn = track.TransitionIn,
                 Loop = track.Loop,
+                Unlisted = track.Unlisted,
                 OriginalSourcePath = track.OriginalSourcePath,
                 PackagedAudioPath = track.PackagedAudioPath,
                 SourceExtension = track.SourceExtension,

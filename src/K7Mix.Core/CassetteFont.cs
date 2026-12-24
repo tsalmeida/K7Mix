@@ -5,10 +5,10 @@ namespace K7Mix.Core;
 /// <summary>
 /// The cassette-title faces. The four bundled ones (Cousine, Roboto, Rock Salt,
 /// Fixedsys) ship with the app; their identifiers are shared with RunningWild and
-/// with the Typst insert so a title looks the same in the app, the game and print.
+/// with the printed box so a title looks the same in the app, the game and print.
 /// After them come the standard Logarktos faces from <c>L:\Sync\logarktos-fonts.json</c>,
 /// installed for the user by <c>Install-LogarktosFonts.ps1</c>: the app and the
-/// insert set them by family name, and a game that does not know one shows Roboto.
+/// box set them by family name, and a game that does not know one shows Roboto.
 /// </summary>
 public sealed record CassetteFont(
     string Id,

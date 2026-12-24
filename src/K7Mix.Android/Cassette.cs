@@ -86,13 +86,13 @@ internal static class Cassette
     }
 
     /// <summary>A picture's pixels. The picture is done with.</summary>
-    public static TapeBox.Picture Pixels(Bitmap picture)
+    public static CassetteBox.Picture Pixels(Bitmap picture)
     {
         var colours = new int[picture.Width * picture.Height];
         picture.GetPixels(colours, 0, picture.Width, 0, 0, picture.Width, picture.Height);
         var bgra = new byte[colours.Length * 4];
         Buffer.BlockCopy(colours, 0, bgra, 0, bgra.Length); // ARGB integers lie in memory as B, G, R, A
-        var pixels = new TapeBox.Picture(bgra, picture.Width, picture.Height);
+        var pixels = new CassetteBox.Picture(bgra, picture.Width, picture.Height);
         picture.Recycle();
         return pixels;
     }
@@ -209,7 +209,7 @@ internal class CassetteView(Context context, double tallest = 1) : View(context)
 /// <summary>The Walkman with this tape in it, its reels turning while it plays.</summary>
 internal sealed class WalkmanView(Context context, double tallest = 1) : CassetteView(context, tallest)
 {
-    private static TapeBox.Picture? _bare;
+    private static CassetteBox.Picture? _bare;
     private static (HexColor Tape, Bitmap Picture)? _last;
 
     /// <summary>The games' Walkman is only in builds made beside their material; the cassette stands in for it.</summary>
@@ -230,7 +230,7 @@ internal sealed class WalkmanView(Context context, double tallest = 1) : Cassett
         return picture;
     }
 
-    public static TapeBox.Picture Tinted(HexColor tape)
+    public static CassetteBox.Picture Tinted(HexColor tape)
     {
         var bare = _bare ??= Cassette.Pixels(Cassette.Asset(WalkmanPlate.FileName));
         return bare with { Bgra = WalkmanPlate.Tint(bare.Bgra, bare.Width, bare.Height, tape) };
@@ -327,10 +327,9 @@ internal sealed class WalkmanFace : CassetteView
     }
 }
 
-/// <summary>The tape in its box.</summary>
+/// <summary>The tape and its box.</summary>
 internal sealed class BoxView(Context context, double tallest) : View(context)
 {
-    private const int CardWidth = 1200;
     private readonly Paint _paint = new(PaintFlags.FilterBitmap | PaintFlags.AntiAlias);
     private MixDocument? _mix;
     private Bitmap? _picture;
@@ -346,7 +345,7 @@ internal sealed class BoxView(Context context, double tallest) : View(context)
         {
             try
             {
-                var shot = TapeBox.Render(Front(mix), Spine(mix), 900);
+                var shot = CassetteBox.Pair(mix, 900);
                 var picture = Cassette.Picture(shot.Bgra, shot.Width, shot.Height);
                 Post(() =>
                 {
@@ -362,52 +361,10 @@ internal sealed class BoxView(Context context, double tallest) : View(context)
         });
     }
 
-    private static TapeBox.Picture Front(MixDocument mix)
-    {
-        var look = mix.Appearance;
-        return Card(TapeBox.FrontAspect, look.StickerColor, (canvas, box) =>
-        {
-            if (Art(look.FrontArtworkPath) is { } art)
-            {
-                var scale = Math.Max(box.Width() / art.Width, box.Height() / art.Height);
-                var (w, h) = ((int)(box.Width() / scale), (int)(box.Height() / scale));
-                var (l, t) = ((art.Width - w) / 2, (art.Height - h) / 2);
-                canvas.DrawBitmap(art, new Rect(l, t, l + w, t + h), box, new Paint(PaintFlags.FilterBitmap));
-                art.Recycle();
-                return;
-            }
-            box.Inset(box.Width() * 0.08f, box.Height() * 0.2f);
-            Cassette.DrawFitted(canvas, Cassette.Title(mix), look.Font, Cassette.Colour(look.TextColor), box, 0.42f);
-        });
-    }
-
-    private static TapeBox.Picture Spine(MixDocument mix)
-    {
-        var look = mix.Appearance;
-        return Card(TapeBox.SpineAspect, look.TapeColor, (canvas, box) =>
-        {
-            box.Inset(box.Width() * 0.04f, box.Height() * 0.08f);
-            Cassette.DrawFitted(canvas, Cassette.Title(mix), look.Font, Cassette.Colour(look.TapeColor.ContrastingInk()), box, 0.74f);
-        });
-    }
-
-    private static TapeBox.Picture Card(double aspect, HexColor paper, Action<Canvas, RectF> print)
-    {
-        var height = (int)Math.Round(CardWidth / aspect);
-        var card = Bitmap.CreateBitmap(CardWidth, height, Bitmap.Config.Argb8888!)!;
-        using var canvas = new Canvas(card);
-        canvas.DrawColor(Cassette.Colour(paper));
-        print(canvas, new RectF(0, 0, CardWidth, height));
-        return Cassette.Pixels(card);
-    }
-
-    private static Bitmap? Art(string? path) =>
-        string.IsNullOrWhiteSpace(path) || !File.Exists(path) ? null : BitmapFactory.DecodeFile(path);
-
     protected override void OnMeasure(int widthSpec, int heightSpec)
     {
         var width = MeasureSpec.GetSize(widthSpec);
-        SetMeasuredDimension(width, (int)Math.Min(width / TapeBox.Aspect, Resources!.DisplayMetrics!.HeightPixels * tallest));
+        SetMeasuredDimension(width, (int)Math.Min(width / CassetteBox.Aspect, Resources!.DisplayMetrics!.HeightPixels * tallest));
     }
 
     protected override void OnDraw(Canvas canvas)

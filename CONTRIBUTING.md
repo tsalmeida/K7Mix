@@ -3,7 +3,7 @@
 Thank you for helping. Two rules come before anything else:
 
 1. **Never commit music you may not redistribute.** No `.k7m` packages, no audio, no artwork you did not make. Tests build their audio in code (see `tests/K7Mix.Tests`), and `.gitignore` refuses `.k7m` files, but it is not a guarantee. Packaging a track as a `.k7m` file does not grant anyone the right to share it.
-2. **Keep licence, source and attribution text.** K7 Mix carries a track's licence and attribution through import, the manifest and the printed insert. A change must never drop or rewrite that text.
+2. **Keep licence, source and attribution text.** K7 Mix carries a track's licence and attribution through import, the manifest and the printed box. A change must never drop or rewrite that text.
 
 ## Working on it
 
@@ -12,7 +12,7 @@ dotnet build K7Mix.slnx -c Release
 dotnet test  K7Mix.slnx -c Release
 ```
 
-Encoding needs `ffmpeg` with libvorbis on `PATH`; printing the insert needs `typst`.
+Encoding needs `ffmpeg` with libvorbis on `PATH`.
 
 - The format, Markdown import, encoding, duration math and the transport belong in `src/K7Mix.Core`, with a test. It stays free of Avalonia; the window (`src/K7Mix`) stays thin.
 - The `.k7m` container and the Markdown contract are specified in `documents/formats/`. A change to either one is a change to that document first, and it keeps old packages readable.

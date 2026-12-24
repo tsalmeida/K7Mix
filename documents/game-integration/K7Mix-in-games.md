@@ -101,7 +101,7 @@ Scale the whole deck uniformly to the window (Knife and Card: 60% of the width o
 
 **The deck** is `walkman-deck.png` (Sony blue, lit from above, brushed rim, anodised top bevel, every well empty and near-black) drawn to the exact deck rect, so its wells land under what the code draws.
 
-**The cassette in the window** is the tape in the deck, drawn from its package's `appearance`. This is what makes a tape look the same in K7 Mix, in the game and on the printed insert:
+**The cassette in the window** is the tape in the deck, drawn from its package's `appearance`. This is what makes a tape look the same in K7 Mix, in the game and on the printed box:
 
 1. **Shell** in `tapeColor`: rect (53, 34, 544, 120), radius 6. Lit top bevel (59, 38, 532, 4) at `tape/2 + 128`; shaded lip (59, 148, 532, 3) at `tape x 2/5`.
 2. **Paper label** in `stickerColor`: (69, 46, 512, 30), radius 3.

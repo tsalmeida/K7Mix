@@ -52,7 +52,7 @@ C:\TKHN\K7Mix\K7Mix.exe
 
 Never drive the running app with synthetic clicks or `SendKeys`. Screenshots via per-window `PrintWindow` are welcome instead.
 
-Encoding packaged audio needs `ffmpeg` with libvorbis. Printing the jewel-case insert needs `typst`.
+Encoding packaged audio needs `ffmpeg` with libvorbis.
 
 ## Finishing a piece of work
 
