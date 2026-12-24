@@ -83,7 +83,7 @@ public static class CassetteBox
         var subtitle = look.Mix.Subtitle.Trim();
         var room = foot - top - 2.5 - (subtitle.Length > 0 ? 5 : 0);
         Name(canvas, look, look.Text, Box(5, top, w - 10, room), 15);
-        if (subtitle.Length > 0) Fitted(canvas, subtitle, look.Small(look.Mix.Appearance.Font), look.Text, Box(5, foot - 7.5, w - 10, 4.6), 3.7);
+        if (subtitle.Length > 0) Fitted(canvas, subtitle, look.Small(look.Mix.Appearance.Font), look.Text, Box(5, foot - 7.5, w - 10, 4.6), 3.7, second: look.Heavy);
         if (look.Front is null) Stripes(canvas, look, paper.Left, h - 10, paper.Width);
     }
 
@@ -573,59 +573,68 @@ public static class CassetteBox
             var tall = Capital(main, size);
             if (oneLine)
             {
-                using var side = BoxFonts.Pen(brand, lead + tail, size);
-                side.Size *= (float)(tall / Capital(side, size));
+                using var before = Side(lead);
+                using var after = Side(tail);
+                SKFont Side(string words)
+                {
+                    var pen = BoxFonts.Pen(brand, words, size, look.Heavy);
+                    pen.Size *= (float)(tall / Capital(pen, size));
+                    return pen;
+                }
+                SKFont[] pens = [before, main, after];
                 var gap = size * 0.28;
-                var widths = new[] { lead, middle, tail }.Select((t, i) => t.Length == 0 ? 0 : (double)(i == 1 ? main : side).MeasureText(t)).ToArray();
+                var widths = new[] { lead, middle, tail }.Select((t, i) => t.Length == 0 ? 0 : (double)pens[i].MeasureText(t)).ToArray();
                 var whole = widths.Sum() + gap * (widths.Count(w => w > 0) - 1);
                 if (size > 0.8 && (whole > room.Width || main.Metrics.Descent - main.Metrics.Ascent > room.Height * 1.15)) continue;
                 var x = align == SKTextAlign.Center ? room.MidX - whole / 2 : room.Left;
                 foreach (var (text, i) in new[] { lead, middle, tail }.Select((t, i) => (t, i)))
                 {
                     if (text.Length == 0) continue;
-                    canvas.DrawText(text, (float)x, (float)(room.MidY + tall / 2), SKTextAlign.Left, i == 1 ? main : side, ink);
+                    canvas.DrawText(text, (float)x, (float)(room.MidY + tall / 2), SKTextAlign.Left, pens[i], ink);
                     x += widths[i] + gap;
                 }
                 return;
             }
-            using var small = BoxFonts.Pen(brand, lead + tail, Math.Min(size * 0.46, largest * 0.42));
-            var low = Capital(small, small.Size);
+            // Each end in its own pen: a word the maker's face cannot write does not take the maker's name with it.
+            using var above = BoxFonts.Pen(brand, lead.ToUpperInvariant(), Math.Min(size * 0.46, largest * 0.42), look.Heavy);
+            using var below = BoxFonts.Pen(brand, tail.ToUpperInvariant(), above.Size, look.Heavy);
+            var low = Capital(above, above.Size);
             var lines = TrackCard.Wrap(middle, room.Width, s => main.MeasureText(s), out var broken);
             var row = size * 1.02;
             var space = Math.Max(low * 0.75, main.Metrics.Descent * 0.9); // clear of the tails of the letters above
             var height = tall + (lines.Count - 1) * row + (lead.Length > 0 ? low + low * 0.75 : 0) + (tail.Length > 0 ? low + space : 0);
-            double Wide(string s) => small.MeasureText(s.ToUpperInvariant()) + low * 0.16 * (s.Length - 1);
-            if (size > 0.8 && (broken || height > room.Height || lines.Max(l => main.MeasureText(l)) > room.Width || Wide(lead) > room.Width || Wide(tail) > room.Width)) continue;
+            double Wide(string s, SKFont pen) => pen.MeasureText(s.ToUpperInvariant()) + low * 0.16 * (s.Length - 1);
+            if (size > 0.8 && (broken || height > room.Height || lines.Max(l => main.MeasureText(l)) > room.Width || Wide(lead, above) > room.Width || Wide(tail, below) > room.Width)) continue;
             var y = room.MidY - height / 2;
-            void Small(string text, double baseline)
+            void Small(string text, double baseline, SKFont pen)
             {
-                var x = room.MidX - Wide(text) / 2;
+                var x = room.MidX - Wide(text, pen) / 2;
                 foreach (var letter in text.ToUpperInvariant())
                 {
                     var one = letter.ToString();
-                    canvas.DrawText(one, (float)x, (float)baseline, SKTextAlign.Left, small, ink);
-                    x += small.MeasureText(one) + low * 0.16;
+                    canvas.DrawText(one, (float)x, (float)baseline, SKTextAlign.Left, pen, ink);
+                    x += pen.MeasureText(one) + low * 0.16;
                 }
             }
-            if (lead.Length > 0) { Small(lead, y + low); y += low * 1.75; }
+            if (lead.Length > 0) { Small(lead, y + low, above); y += low * 1.75; }
             y += tall;
             foreach (var line in lines)
             {
                 canvas.DrawText(line, room.MidX, (float)y, SKTextAlign.Center, main, ink);
                 y += row;
             }
-            if (tail.Length > 0) Small(tail, y - row + space + low);
+            if (tail.Length > 0) Small(tail, y - row + space + low, below);
             return;
         }
     }
 
     /// <summary>Text as large as fits the room, on as many lines as that takes, in its middle.</summary>
     private static void Fitted(SKCanvas canvas, string text, SKTypeface face, SKColor colour, SKRect room, double largest,
-        SKTextAlign align = SKTextAlign.Center, bool oneLine = false)
+        SKTextAlign align = SKTextAlign.Center, bool oneLine = false, SKTypeface? second = null)
     {
         for (var size = largest; ; size *= 0.96)
         {
-            using var pen = BoxFonts.Pen(face, text, size);
+            using var pen = BoxFonts.Pen(face, text, size, second);
             var lines = oneLine ? [text] : TrackCard.Wrap(text, room.Width, s => pen.MeasureText(s), out var broken) is var laid && broken && size > 1 ? null : laid;
             var metrics = pen.Metrics;
             var (up, low) = (-metrics.Ascent, metrics.Descent);

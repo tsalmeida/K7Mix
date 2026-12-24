@@ -43,9 +43,10 @@ internal static class BoxFonts
         return SKTypeface.FromData(data);
     }
 
-    /// <summary>A pen for this text: the face, or one that has the letters the face lacks.</summary>
-    public static SKFont Pen(SKTypeface face, string text, double size)
+    /// <summary>A pen for this text: the face, or <paramref name="second"/>, or any other that has the letters the face lacks.</summary>
+    public static SKFont Pen(SKTypeface face, string text, double size, SKTypeface? second = null)
     {
+        if (second is not null && !Writes(face, text) && Writes(second, text)) face = second;
         foreach (var letter in text.EnumerateRunes())
         {
             if (Rune.IsWhiteSpace(letter) || face.ContainsGlyph(letter.Value)) continue;
@@ -54,4 +55,7 @@ internal static class BoxFonts
         }
         return new SKFont(face, (float)size) { Subpixel = true, LinearMetrics = true, Hinting = SKFontHinting.None, Edging = SKFontEdging.Antialias };
     }
+
+    private static bool Writes(SKTypeface face, string text) =>
+        text.EnumerateRunes().All(letter => Rune.IsWhiteSpace(letter) || face.ContainsGlyph(letter.Value));
 }
