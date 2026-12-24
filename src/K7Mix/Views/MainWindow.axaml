@@ -86,7 +86,7 @@
             <TextBlock Classes="icon" Text="&#xf023;" HorizontalAlignment="Center" />
           </Button>
           <Button views:TopBar.Zone="Center" Classes="pill pink" Click="OnPrintClick" Width="40" Padding="0"
-                  ToolTip.Tip="Print box" AutomationProperties.Name="Print box">
+                  ToolTip.Tip="Print case and box" AutomationProperties.Name="Print case and box">
             <TextBlock Classes="icon" Text="&#xf02f;" HorizontalAlignment="Center" />
           </Button>
           <Button views:TopBar.Zone="Right" Classes="pill emerald" Click="OnNewClick" Width="40" Padding="0"

@@ -4,7 +4,7 @@ using SkiaSharp;
 
 namespace K7Mix.Core;
 
-/// <summary>A tape's title face as Skia draws it: the four that travel with K7 Mix, or one installed on this computer.</summary>
+/// <summary>A tape's title face as Skia draws it: one that travels with K7 Mix, or one installed on this computer.</summary>
 internal static class BoxFonts
 {
     private static readonly ConcurrentDictionary<(string, bool), SKTypeface> Faces = new();
@@ -13,12 +13,27 @@ internal static class BoxFonts
     public static SKTypeface Face(CassetteFont font, bool heavy) => Faces.GetOrAdd((font.Id, heavy), _ =>
     {
         if (font.Bundled && font.FileName.Length > 0) return Bundled(font.FileName);
+        // The house's own face travels too, for the phone.
+        if (font.Id == "cooper-hewitt") return Bundled(heavy ? "CooperHewitt-Bold.otf" : "CooperHewitt-Medium.otf");
+        if (Named(font.FamilyName, heavy ? "Bold" : "Medium") is { } named) return named;
         var weight = heavy ? SKFontStyleWeight.Bold : SKFontStyleWeight.Medium;
         return SKFontManager.Default.MatchFamily(font.FamilyName, new SKFontStyle(weight, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)) is { } face
                && face.FamilyName.StartsWith(font.FamilyName.Split(' ')[0], StringComparison.OrdinalIgnoreCase)
             ? face
             : Bundled(CassetteFont.Roboto.FileName);
     });
+
+    /// <summary>
+    /// A family's weight by its name. Some faces, Cooper Hewitt among them, number their weights
+    /// so that a search by number finds the thinnest.
+    /// </summary>
+    private static SKTypeface? Named(string family, string style)
+    {
+        using var set = SKFontManager.Default.GetFontStyles(family);
+        for (var i = 0; i < set.Count; i++)
+            if (string.Equals(set.GetStyleName(i), style, StringComparison.OrdinalIgnoreCase)) return set.CreateTypeface(i);
+        return null;
+    }
 
     private static SKTypeface Bundled(string file)
     {

@@ -8,7 +8,7 @@ using K7Mix.Core;
 
 namespace K7Mix.Views;
 
-/// <summary>The tape and its box, or the Walkman playing it, whose reels turn with the tape.</summary>
+/// <summary>The tape's plastic case, front and back, or the Walkman playing it, whose reels turn with the tape.</summary>
 public sealed class BoxView : Control
 {
     private const double SecondsPerTurn = 3.2;
@@ -60,7 +60,7 @@ public sealed class BoxView : Control
         return new Rect(new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2), size);
     }
 
-    /// <summary>Takes the mix as it is now. While it is being typed in, the box waits for a pause.</summary>
+    /// <summary>Takes the mix as it is now. While it is being typed in, the case waits for a pause.</summary>
     public void Apply(MixDocument mix, bool now)
     {
         _mix = mix;
@@ -72,7 +72,9 @@ public sealed class BoxView : Control
     {
         var look = _mix.Appearance;
         var key = string.Join("\n", _mix.Title, look.Font.Id, look.TextColor, look.TapeColor, look.StickerColor, look.FrontArtworkPath,
-            look.LogoPath, _mix.Subtitle, string.Join(",", look.Stripes));
+            look.BackArtworkPath, look.LogoPath, _mix.Subtitle, _mix.License, string.Join(",", look.Stripes),
+            look.BrandFont?.Id, string.Join(",", look.BrandWords), _mix.SideALabel, _mix.SideBLabel, _mix.SideBStartTrack,
+            string.Join("\n", _mix.Tracks.Select(t => $"{t.Title}\t{t.TapeSpan}\t{t.Unlisted}")));
         if (key == _drawn) return;
         _drawn = key;
         var order = ++_order;
@@ -84,14 +86,14 @@ public sealed class BoxView : Control
                 _walkmanTape = look.TapeColor;
             }
             var mix = _mix.Clone();
-            var shot = await Task.Run(() => CassetteBox.Pair(mix, 960));
+            var shot = await Task.Run(() => CassetteBox.Cases(mix, 960));
             if (order != _order) return; // the mix changed meanwhile
             _box = TapeArt.ToBitmap(shot.Bgra, shot.Width, shot.Height);
             InvalidateVisual();
         }
         catch (Exception ex)
         {
-            AppLog.Error("Drawing the box", ex);
+            AppLog.Error("Drawing the case", ex);
         }
     }
 

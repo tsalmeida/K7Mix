@@ -7,63 +7,16 @@ using K7Mix.Core;
 
 namespace K7Mix.Droid;
 
-/// <summary>The cassette in a tape's colours, with its title on the sticker: the desktop's plate.</summary>
+/// <summary>The cassette in a tape's colours, with its label.</summary>
 internal static class Cassette
 {
-    private static readonly Dictionary<(HexColor, HexColor), Bitmap> Tinted = [];
-    private static CassettePlate? _plate;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MixDocument, Bitmap> Drawn = [];
 
-    public static CassettePlate Plate => _plate ??= Load();
-
-    public static Bitmap Tint(MixAppearance look)
+    public static Bitmap Picture(MixDocument mix) => Drawn.GetValue(mix, m =>
     {
-        var key = (look.TapeColor, look.StickerColor);
-        if (Tinted.TryGetValue(key, out var ready)) return ready;
-        return Tinted[key] = Picture(Plate.Tint(look.TapeColor, look.StickerColor), Plate.Width, Plate.Height);
-    }
-
-    /// <summary>The whole cassette as one still picture, for the notification and the lock screen.</summary>
-    public static Bitmap Picture(MixDocument mix, int width)
-    {
-        var height = width * Plate.Height / Plate.Width;
-        var picture = Bitmap.CreateBitmap(width, height, Bitmap.Config.Argb8888!)!;
-        using var canvas = new Canvas(picture);
-        canvas.DrawBitmap(Tint(mix.Appearance), null, new RectF(0, 0, width, height), new Paint(PaintFlags.FilterBitmap));
-        DrawTitle(canvas, mix, 0, 0, width, height);
-        return picture;
-    }
-
-    public static void DrawTitle(Canvas canvas, MixDocument mix, float x, float y, float width, float height)
-    {
-        var label = Plate.Label;
-        var box = new RectF(x + (float)label.X * width, y + (float)label.Y * height,
-            x + (float)(label.X + label.Width) * width, y + (float)(label.Y + label.Height) * height);
-        box.Inset(box.Width() * 0.04f, box.Height() * 0.06f);
-        DrawFitted(canvas, Title(mix), mix.Appearance.Font, Colour(mix.Appearance.TextColor), box, 0.72f);
-    }
-
-    /// <summary>Text centred in a box, in the largest size that fits it on one line, or on two when one is too small.</summary>
-    public static void DrawFitted(Canvas canvas, string text, CassetteFont font, Color ink, RectF box, float largest)
-    {
-        using var paint = new TextPaint(PaintFlags.AntiAlias) { Color = ink };
-        paint.SetTypeface(Face(font));
-        StaticLayout layout;
-        var size = box.Height() * largest;
-        while (true)
-        {
-            paint.TextSize = size;
-            layout = StaticLayout.Builder.Obtain(text, 0, text.Length, paint, Math.Max(1, (int)box.Width()))
-                .SetAlignment(Layout.Alignment.AlignCenter!)!.SetIncludePad(false)!.Build()!;
-            var words = text.Split(' ').Max(w => paint.MeasureText(w));
-            if (size <= 6 || layout.Height <= box.Height() && words <= box.Width()) break;
-            size *= 0.92f;
-        }
-        canvas.Save();
-        canvas.ClipRect(box);
-        canvas.Translate(box.Left, box.CenterY() - layout.Height / 2f);
-        layout.Draw(canvas);
-        canvas.Restore();
-    }
+        var tape = CassetteBox.Tape(m, 900);
+        return Picture(tape.Bgra, tape.Width, tape.Height);
+    });
 
     public static string Title(MixDocument mix) => string.IsNullOrWhiteSpace(mix.Title) ? "Untitled mix" : mix.Title;
 
@@ -103,12 +56,6 @@ internal static class Cassette
         Buffer.BlockCopy(bgra, 0, colours, 0, bgra.Length);
         return Bitmap.CreateBitmap(colours, width, height, Bitmap.Config.Argb8888!)!;
     }
-
-    private static CassettePlate Load()
-    {
-        var plate = Pixels(Asset("TT-Cassette-Tape.png"));
-        return new CassettePlate(plate.Bgra, plate.Width, plate.Height);
-    }
 }
 
 /// <summary>The cassette on the page. Its reels turn while the tape plays.</summary>
@@ -125,11 +72,10 @@ internal class CassetteView(Context context, double tallest = 1) : View(context)
     private float _angle;
     private double _tallest = tallest;
 
-    protected virtual double Aspect => Cassette.Plate.Width / (double)Cassette.Plate.Height;
-    protected virtual (double X, double Y, double Radius)[] Reels => [Cassette.Plate.LeftReel, Cassette.Plate.RightReel];
-    protected virtual Bitmap Plate(MixDocument mix) => Cassette.Tint(mix.Appearance);
-    protected virtual void Letter(Canvas canvas, MixDocument mix, float x, float y, float width, float height) =>
-        Cassette.DrawTitle(canvas, mix, x, y, width, height);
+    protected virtual double Aspect => CassetteBox.TapeAspect;
+    protected virtual (double X, double Y, double Radius)[] Reels => [CassetteBox.LeftHub, CassetteBox.RightHub];
+    protected virtual Bitmap Plate(MixDocument mix) => Cassette.Picture(mix);
+    protected virtual void Letter(Canvas canvas, MixDocument mix, float x, float y, float width, float height) { }
 
     /// <summary>The picture has to be made again, for the view has another shape.</summary>
     protected void Renew()
@@ -218,8 +164,6 @@ internal sealed class WalkmanView(Context context, double tallest = 1) : Cassett
 
     protected override double Aspect => WalkmanPlate.Aspect;
     protected override (double X, double Y, double Radius)[] Reels => [WalkmanPlate.LeftReel, WalkmanPlate.RightReel];
-    protected override void Letter(Canvas canvas, MixDocument mix, float x, float y, float width, float height) { }
-
     protected override Bitmap Plate(MixDocument mix)
     {
         var tape = mix.Appearance.TapeColor;
@@ -327,7 +271,7 @@ internal sealed class WalkmanFace : CassetteView
     }
 }
 
-/// <summary>The tape and its box.</summary>
+/// <summary>The tape's plastic case, front and back.</summary>
 internal sealed class BoxView(Context context, double tallest) : View(context)
 {
     private readonly Paint _paint = new(PaintFlags.FilterBitmap | PaintFlags.AntiAlias);
@@ -345,7 +289,7 @@ internal sealed class BoxView(Context context, double tallest) : View(context)
         {
             try
             {
-                var shot = CassetteBox.Pair(mix, 900);
+                var shot = CassetteBox.Cases(mix, 1000);
                 var picture = Cassette.Picture(shot.Bgra, shot.Width, shot.Height);
                 Post(() =>
                 {
@@ -356,7 +300,7 @@ internal sealed class BoxView(Context context, double tallest) : View(context)
             }
             catch (Exception ex)
             {
-                Android.Util.Log.Error("K7Mix", $"The box could not be drawn: {ex}");
+                Android.Util.Log.Error("K7Mix", $"The case could not be drawn: {ex}");
             }
         });
     }
@@ -364,7 +308,7 @@ internal sealed class BoxView(Context context, double tallest) : View(context)
     protected override void OnMeasure(int widthSpec, int heightSpec)
     {
         var width = MeasureSpec.GetSize(widthSpec);
-        SetMeasuredDimension(width, (int)Math.Min(width / CassetteBox.Aspect, Resources!.DisplayMetrics!.HeightPixels * tallest));
+        SetMeasuredDimension(width, (int)Math.Min(width / CassetteBox.CasesAspect, Resources!.DisplayMetrics!.HeightPixels * tallest));
     }
 
     protected override void OnDraw(Canvas canvas)

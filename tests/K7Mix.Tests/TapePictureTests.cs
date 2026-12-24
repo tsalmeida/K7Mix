@@ -88,23 +88,28 @@ public class TapePictureTests
     }
 
     [Fact]
-    public void The_box_and_the_labels_fit_one_a4_sheet_inside_the_printers_margin()
+    public void The_box_and_the_cases_sheet_each_fit_an_a4_page_inside_the_printers_margin()
     {
-        var (left, top, right, bottom) = CassetteBox.PrintedArea;
-        Assert.True(left >= CassetteBox.PrinterMarginMm && top >= CassetteBox.PrinterMarginMm);
-        Assert.True(right <= CassetteBox.PaperWidthMm - CassetteBox.PrinterMarginMm);
-        Assert.True(bottom <= CassetteBox.PaperHeightMm - 11); // clear of the line at the foot
+        foreach (var (left, top, right, bottom) in new[] { CassetteBox.PrintedArea, CassetteBox.InsertPrintedArea })
+        {
+            Assert.True(left >= CassetteBox.PrinterMarginMm && top >= CassetteBox.PrinterMarginMm);
+            Assert.True(right <= CassetteBox.PaperWidthMm - CassetteBox.PrinterMarginMm);
+            Assert.True(bottom <= CassetteBox.PaperHeightMm - 11); // clear of the line at the foot
+        }
         using var outline = CassetteBoxDieline.Outline();
         using var printed = CassetteBoxDieline.Printed();
         Assert.Equal(CassetteBoxDieline.SheetWidth, outline.TightBounds.Width, 1);
         Assert.Equal(CassetteBoxDieline.SheetHeight, outline.TightBounds.Height, 1);
         Assert.Equal(CassetteBoxDieline.SheetWidth + 2 * CassetteBoxDieline.Bleed, printed.TightBounds.Width, 1);
-        Assert.True(CassetteBoxDieline.Width > CassetteLayout.CassetteHeightMm && CassetteBoxDieline.Height > CassetteLayout.CassetteWidthMm
-                    && CassetteBoxDieline.Depth > CassetteLayout.CassetteThicknessMm);
+        // The cassette goes in the case, the sheet round it, and the case in the box.
+        Assert.True(CassetteBoxDieline.Width > JewelCaseSheet.CaseWidth && CassetteBoxDieline.Height > JewelCaseSheet.CaseHeight
+                    && CassetteBoxDieline.Depth > JewelCaseSheet.CaseDepth);
+        Assert.True(JewelCaseSheet.CaseWidth > JewelCaseSheet.Width && JewelCaseSheet.CaseHeight > JewelCaseSheet.Height
+                    && JewelCaseSheet.CaseDepth > JewelCaseSheet.Spine && JewelCaseSheet.Spine > CassetteLayout.CassetteThicknessMm);
     }
 
     [Fact]
-    public void The_box_stands_beside_its_tape_on_an_empty_ground()
+    public void The_case_stands_beside_its_tape_on_an_empty_ground()
     {
         var mix = Mix(("One", 60));
         mix.Appearance.StickerColor = new HexColor(220, 0, 0);
@@ -123,6 +128,45 @@ public class TapePictureTests
         foreach (var corner in new[] { 0, shot.Width - 1, all - shot.Width, all - 1 })
             Assert.True(shot.Bgra[corner * 4 + 3] < 40);
     }
+
+    [Fact]
+    public void The_case_shows_the_front_on_one_side_and_the_track_list_on_the_other()
+    {
+        // The front's foot is striped; the back's is where the list would run. Compare a tape with tracks and one without.
+        var few = Mix(("One", 60));
+        var many = Mix(Enumerable.Range(1, 12).Select(i => ($"Track number {i}", 60)).ToArray());
+        var (a, b) = (CassetteBox.Cases(few, 400), CassetteBox.Cases(many, 400));
+        int left = 0, right = 0;
+        for (var i = 0; i < a.Bgra.Length; i += 4)
+        {
+            if (Math.Abs(a.Bgra[i] - b.Bgra[i]) < 24) continue;
+            if (i / 4 % a.Width < a.Width / 2) left++; else right++;
+        }
+        Assert.Equal(0, left);
+        Assert.True(right > 300);
+        Assert.Equal(CassetteBox.CasesAspect, a.Width / (double)a.Height, 1);
+    }
+
+    [Fact]
+    public void The_hubs_are_where_the_cassette_shows_them()
+    {
+        var tape = CassetteBox.Tape(Mix(("One", 60)), 1000);
+        foreach (var (x, y, radius) in new[] { CassetteBox.LeftHub, CassetteBox.RightHub })
+        {
+            int At(double dx) => tape.Bgra[((int)(y * tape.Height) * tape.Width + (int)((x + dx) * tape.Width)) * 4 + 1];
+            Assert.True(At(0) < 60);              // the hole
+            Assert.True(At(radius * 0.92) > 200); // the white rim
+            Assert.True(At(radius * 1.15) < 60);  // the shell round it
+        }
+    }
+
+    [Theory]
+    [InlineData("Valliberum Kids Soundtrack", "Valliberum", "Kids", "Soundtrack")]
+    [InlineData("Pregnant Silence", "", "Pregnant Silence", "")]
+    [InlineData("Songs of Valliberum in Spring", "", "Songs of Valliberum in Spring", "")]
+    [InlineData("Valliberum Soundtrack", "Valliberum Soundtrack", "", "")]
+    public void The_makers_words_are_found_at_the_ends_of_the_title(string title, string lead, string middle, string tail) =>
+        Assert.Equal((lead, middle, tail), BrandedTitle.Split(title, ["Valliberum", "Soundtrack"]));
 
     [Theory]
     [InlineData(2424.0 / 1080)]

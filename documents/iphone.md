@@ -27,4 +27,4 @@ Tapes live in the app's folder, which the **Files** app shows under *On My iPhon
 
 Tapping a tape opens it and starts playing from the first track.
 
-Going back to the list closes the tape. Still to do, as on Android (`android.md`): the tape goes on playing, the Walkman stays above the list as the way back to it, and a tape shows its box, its printed tracks and the full-screen Walkman. The drawing itself is already in `K7Mix.Core` (`tape-pictures.md`).
+Going back to the list closes the tape. Still to do, as on Android (`android.md`): the tape goes on playing, the Walkman stays above the list as the way back to it, and a tape shows its case, its printed tracks and the full-screen Walkman. The drawing itself is already in `K7Mix.Core` (`tape-pictures.md`).

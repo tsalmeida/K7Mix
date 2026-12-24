@@ -30,8 +30,8 @@ public class ArtworkCropTests
     {
         // This is what makes re-saving a package leave the artwork alone, and how
         // someone who wants to choose the framing does it: supply the right shape.
-        var crop = ArtworkCrop.CenterCrop(660, 1025, CassetteBoxDieline.FrontAspect);
-        Assert.Equal((0, 0, 660, 1025), (crop.X, crop.Y, crop.Width, crop.Height));
+        var crop = ArtworkCrop.CenterCrop(710, 1110, CassetteBoxDieline.FrontAspect);
+        Assert.Equal((0, 0, 710, 1110), (crop.X, crop.Y, crop.Width, crop.Height));
     }
 
     [Fact]

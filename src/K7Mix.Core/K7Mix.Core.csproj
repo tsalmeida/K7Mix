@@ -24,7 +24,7 @@
   <ItemGroup>
     <!-- SADIE II D1 (Neumann KU100), University of York, Apache License 2.0. See Spatial/Hrtf. -->
     <!-- The title faces, for the box. -->
-    <EmbeddedResource Include="..\..\templates\fonts\Cousine-Regular.ttf;..\..\templates\fonts\Roboto-Regular.ttf;..\..\templates\fonts\RockSalt-Regular.ttf;..\..\templates\fonts\FSEX302.ttf" LogicalName="K7Mix.Core.Fonts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\templates\fonts\Cousine-Regular.ttf;..\..\templates\fonts\Roboto-Regular.ttf;..\..\templates\fonts\RockSalt-Regular.ttf;..\..\templates\fonts\FSEX302.ttf;..\..\templates\fonts\CooperHewitt-Bold.otf;..\..\templates\fonts\CooperHewitt-Medium.otf" LogicalName="K7Mix.Core.Fonts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Spatial\Hrtf\sadie-ii-d1.sofa" LogicalName="K7Mix.Spatial.Builtin.sofa" />
   </ItemGroup>
 </Project>

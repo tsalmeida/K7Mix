@@ -1,6 +1,6 @@
 namespace K7Mix.Core;
 
-/// <summary>The cassette's own sizes, in millimetres. Its box is <see cref="CassetteBoxDieline"/>.</summary>
+/// <summary>The cassette's own sizes, in millimetres. Its plastic case is <see cref="JewelCaseSheet"/>, the card box round that <see cref="CassetteBoxDieline"/>.</summary>
 public static class CassetteLayout
 {
     // IEC 60094-1.

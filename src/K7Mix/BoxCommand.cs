@@ -4,8 +4,8 @@ using K7Mix.Core;
 namespace K7Mix;
 
 /// <summary>
-/// <c>K7Mix --box tape.k7m [--into folder]</c>: makes the tape's box again, puts it in the
-/// file, and writes the sheet to print and the pictures into the folder. No window.
+/// <c>K7Mix --box tape.k7m [--into folder]</c>: makes the tape's case and box again, puts them in the
+/// file, and writes the sheets to print and the pictures into the folder. No window.
 /// </summary>
 internal static class BoxCommand
 {
@@ -25,13 +25,16 @@ internal static class BoxCommand
                 Directory.CreateDirectory(into);
                 foreach (var (name, make) in new (string, Func<byte[]>)[]
                          {
-                             ("Box.pdf", () => CassetteBox.Pdf(mix)),
+                             ("Insert.pdf", () => CassetteBox.Pdf(mix, box: false)),
+                             ("Box.pdf", () => CassetteBox.Pdf(mix, insert: false)),
+                             ("Jewel case (3D).webp", () => CassetteBox.CaseWebp(mix, 1000)),
+                             ("Jewel case (3D, back).webp", () => CassetteBox.CaseWebp(mix, 1000, back: true)),
                              ("Box (front).png", () => CassetteBox.FacePng(mix, BoxPanel.Front, 15)),
                              ("Box (back).png", () => CassetteBox.FacePng(mix, BoxPanel.Back, 15)),
                              ("Box (3D).webp", () => CassetteBox.ShotWebp(mix, 1000)),
                              ("Box (3D, back).webp", () => CassetteBox.ShotWebp(mix, 1000, back: true)),
                              ("Cassette.webp", () => CassetteBox.TapeWebp(mix, 1200)),
-                             ("Cassette box (3D).webp", () => CassetteBox.PairWebp(mix, 1600)),
+                             ("Jewel case and cassette (3D).webp", () => CassetteBox.PairWebp(mix, 1600)),
                          })
                 {
                     var file = Path.Combine(into, name);

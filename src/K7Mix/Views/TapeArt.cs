@@ -22,7 +22,7 @@ internal static class TapeArt
     {
         try
         {
-            var face = new Typeface(CassetteView.FontFor(font));
+            var face = new Typeface(FontFor(font));
             if (FontManager.Current.TryGetGlyphTypeface(face, out _)) return face;
         }
         catch (Exception)
@@ -34,6 +34,19 @@ internal static class TapeArt
 
     public static FormattedText Text(string text, Typeface face, double size, IBrush ink) =>
         new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, size, ink);
+
+    /// <summary>
+    /// A bundled face comes from the app's assets; a standard Logarktos face is
+    /// the one installed on this computer, with Roboto behind it when it is not.
+    /// </summary>
+    private static FontFamily FontFor(CassetteFont font) => font.Id switch
+    {
+        "cousine" => new FontFamily("avares://K7Mix/Assets/TitleFonts#Cousine"),
+        "rock-salt" => new FontFamily("avares://K7Mix/Assets/TitleFonts#Rock Salt"),
+        "fixedsys" => new FontFamily("avares://K7Mix/Assets/TitleFonts#Fixedsys Excelsior"),
+        _ when !font.Bundled => new FontFamily($"{font.ScreenFamily ?? font.FamilyName}, avares://K7Mix/Assets/Fonts#Roboto"),
+        _ => new FontFamily("avares://K7Mix/Assets/Fonts#Roboto"),
+    };
 
     private static CassetteBox.Picture Pixels(Bitmap bitmap)
     {

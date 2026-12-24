@@ -15,6 +15,10 @@ internal static class CassetteShell
     // Two hubs 42.5 mm apart.
     private const float Middle = (float)(Width / 2), HubY = 31.2f, HubApart = 21.25f, HubRadius = 5.6f;
 
+    /// <summary>A hub's place and size, as parts of the shell's width and height; the radius, of its width.</summary>
+    public static (double X, double Y, double Radius) Hub(int way) =>
+        ((Middle + way * HubApart) / Width, HubY / Height, HubRadius / Width);
+
     public static SKPath Outline()
     {
         var path = new SKPath();

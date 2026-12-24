@@ -309,22 +309,24 @@ public static class K7mPackage
         track.Spatial = packed;
     }
 
-    public const string BoxPrintName = "box/box.pdf", BoxPictureName = "box/box.webp";
+    public const string BoxPrintName = "box/box.pdf", InsertPrintName = "box/insert.pdf", BoxPictureName = "box/box.webp";
 
     /// <summary>
-    /// The artwork, no larger than print needs, and the box made from it: the sheet to
-    /// print and fold, and the picture of the box with its tape. A few hundred kilobytes.
+    /// The artwork, no larger than print needs, and what is made from it: the sheet for the
+    /// plastic case, the box to fold, and the picture of the case with its tape. A few hundred kilobytes.
     /// </summary>
     private static void PackBox(MixDocument mix, ZipArchive zip)
     {
         var look = mix.Appearance;
         // The box is drawn from the pictures where they are now, before the paths point into the package.
-        var sheet = CassetteBox.Pdf(mix);
+        var sheet = CassetteBox.Pdf(mix, insert: false);
+        var insert = CassetteBox.Pdf(mix, box: false);
         var picture = CassetteBox.PairWebp(mix, 1000);
         look.FrontArtworkPath = Pack(look.FrontArtworkPath, "artwork/front.jpg", ArtworkCrop.ForPrint);
         look.BackArtworkPath = Pack(look.BackArtworkPath, "artwork/back.jpg", ArtworkCrop.ForPrint);
         look.LogoPath = Pack(look.LogoPath, "artwork/logo.png", File.ReadAllBytes);
         WriteBytes(zip, BoxPrintName, sheet);
+        WriteBytes(zip, InsertPrintName, insert);
         WriteBytes(zip, BoxPictureName, picture);
 
         string? Pack(string? path, string name, Func<string, byte[]> read)
@@ -455,6 +457,9 @@ internal sealed class ManifestDto
             FrontArtwork = mix.Appearance.FrontArtworkPath,
             BackArtwork = mix.Appearance.BackArtworkPath,
             Logo = mix.Appearance.LogoPath,
+            BrandFont = mix.Appearance.BrandFont?.Id,
+            BrandFontFamily = mix.Appearance.BrandFont is { Bundled: false } brand ? brand.FamilyName : null,
+            BrandWords = mix.Appearance.BrandWords.Count == 0 ? null : [.. mix.Appearance.BrandWords],
             Stripes = mix.Appearance.Stripes.Count == 0 ? null : mix.Appearance.Stripes.Select(c => c.ToHex()).ToList(),
         },
         Tracks = mix.Tracks.Select(t => new TrackDto
@@ -501,6 +506,11 @@ internal sealed class ManifestDto
         mix.Appearance.Font = !CassetteFont.TryParse(Appearance.Font, out _) && !string.IsNullOrWhiteSpace(Appearance.FontFamily)
             ? CassetteFont.FromFamily(Appearance.FontFamily, Appearance.FontScreenFamily)
             : CassetteFont.Parse(Appearance.Font);
+        if (!string.IsNullOrWhiteSpace(Appearance.BrandFont))
+            mix.Appearance.BrandFont = !CassetteFont.TryParse(Appearance.BrandFont, out _) && !string.IsNullOrWhiteSpace(Appearance.BrandFontFamily)
+                ? CassetteFont.FromFamily(Appearance.BrandFontFamily)
+                : CassetteFont.Parse(Appearance.BrandFont);
+        mix.Appearance.BrandWords.AddRange(Appearance.BrandWords ?? []);
         mix.Appearance.TextColor = HexColor.Parse(Appearance.TextColor ?? "#000000", "textColor");
         mix.Appearance.TapeColor = HexColor.Parse(Appearance.TapeColor ?? "#1E1E22", "tapeColor");
         mix.Appearance.StickerColor = HexColor.Parse(Appearance.StickerColor ?? "#CDBA9E", "stickerColor");
@@ -598,6 +608,11 @@ internal sealed class AppearanceDto
 
     /// <summary>A maker's mark for the box: a PNG on nothing.</summary>
     public string? Logo { get; set; }
+
+    /// <summary>The maker's own face, and the words at the title's ends that take it.</summary>
+    public string? BrandFont { get; set; }
+    public string? BrandFontFamily { get; set; }
+    public List<string>? BrandWords { get; set; }
 
     /// <summary>The colours of the stripes on the box and the label.</summary>
     public List<string>? Stripes { get; set; }

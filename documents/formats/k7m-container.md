@@ -11,8 +11,9 @@ hrtf/<name>.sofa       the HRTF a spatial track was rendered with
 artwork/front.jpg      optional (front.png in older packages)
 artwork/back.jpg       optional
 artwork/logo.png       optional, a maker's mark on nothing
-box/box.pdf            the box to print, cut and fold
-box/box.webp           the box beside its cassette
+box/insert.pdf         the plastic case's sheet and the two labels, to print
+box/box.pdf            the card box the case slides into, to print, cut and fold
+box/box.webp           the plastic case beside its cassette
 source/entry.md        imported Markdown snapshot (may be stale)
 licenses/NOTICE.txt    packaging is not a licence grant
 licenses/…             accompanying licence documents
@@ -24,7 +25,7 @@ Internal paths and track ids are stable across re-saves. Track ids are assigned 
 
 Each track carries `transitionIn`, the boundary that brings playback into it, and `loop`, which plays the track through twice before moving on. The first track's `transitionIn` is the loop back from the end of the tape.
 
-The box is described in `cassette-box.md`. Optional fields print it: `subtitle` on the tape; `logo` and `stripes` (a list of colours) in `appearance`; `unlisted: true` on a track that plays but is not printed in the track list, as a passage between two tracks. A reader that does not know them ignores them.
+The case and the box are described in `cassette-box.md`. Optional fields print it: `subtitle` on the tape; `logo` and `stripes` (a list of colours) in `appearance`; `brandFont`, `brandFontFamily` and `brandWords` in `appearance` (the maker's own face, and the words at the title's ends set in it); `unlisted: true` on a track that plays but is not printed in the track list, as a passage between two tracks. A reader that does not know them ignores them.
 
 ## Track kinds (version 3)
 

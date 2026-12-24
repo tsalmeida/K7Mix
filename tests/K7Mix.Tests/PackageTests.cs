@@ -64,6 +64,8 @@ public class PackageTests
         var mix = new MixDocument { Title = "Boxed", Subtitle = "Second line" };
         mix.Appearance.FrontArtworkPath = art;
         mix.Appearance.Stripes.Add(HexColor.Parse("#60BC55", "stripes"));
+        mix.Appearance.BrandFont = CassetteFont.FromFamily("Cooper Hewitt");
+        mix.Appearance.BrandWords.Add("Boxed");
         mix.Tracks.Add(new MixTrack { Title = "One", Codename = "one", Unlisted = true, Duration = TimeSpan.FromSeconds(0.4), OriginalSourcePath = wav });
         var path = Path.Combine(work, "boxed.k7m");
         K7mPackage.Save(mix, path, lockedCopy: false, new CopyAudioEncoder());
@@ -75,6 +77,7 @@ public class PackageTests
         }
         var saved = Read(path);
         Assert.Equal("%PDF"u8.ToArray(), saved[K7mPackage.BoxPrintName][..4]);
+        Assert.Equal("%PDF"u8.ToArray(), saved[K7mPackage.InsertPrintName][..4]);
         Assert.True(saved[K7mPackage.BoxPictureName].Length > 1000);
 
         K7mPackage.RefreshBox(path);
@@ -86,6 +89,8 @@ public class PackageTests
         Assert.Equal("Second line", loaded.Subtitle);
         Assert.True(loaded.Tracks[0].Unlisted);
         Assert.Equal("#60BC55", loaded.Appearance.Stripes.Single().ToHex());
+        Assert.Equal("Cooper Hewitt", loaded.Appearance.BrandFont!.FamilyName);
+        Assert.Equal(["Boxed"], loaded.Appearance.BrandWords);
         Assert.True(File.Exists(loaded.Appearance.FrontArtworkPath));
 
         K7mPackage.Save(loaded, path, lockedCopy: true, new CopyAudioEncoder());

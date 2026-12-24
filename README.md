@@ -2,7 +2,7 @@
 
 **Cassette-style mixes for games, packaged as unencrypted `.k7m` files.**
 
-K7 Mix makes mixtapes the way a cassette made them: two sides, a running order, a transition into every track, a tape colour, a sticker and a hand-picked title face, and a box to print and fold. The result is one self-contained `.k7m` file that K7 Mix plays like a tape, and that a game can play as its soundtrack. The first consumer is Running Wild.
+K7 Mix makes mixtapes the way a cassette made them: two sides, a running order, a transition into every track, a tape colour, a sticker and a hand-picked title face, and a sheet for its plastic case, with a card box round that, to print and fold. The result is one self-contained `.k7m` file that K7 Mix plays like a tape, and that a game can play as its soundtrack. The first consumer is Running Wild.
 
 Rose icon (`#ec003f`, Tailwind rose-600). A Tekhnexos companion app for Windows, C# and Avalonia, open source under the MIT licence.
 
@@ -51,15 +51,15 @@ Each mix has:
 - a sticker colour
 - a title colour
 - a title, drawn in one of four bundled faces: **Cousine**, **Roboto**, **Rock Salt**, **Fixedsys**
-- optional front and back artwork, a subtitle, a mark and stripes for the box
+- optional front and back artwork, a subtitle, a mark and stripes for what is printed
 
 Those identifiers, font files and measurements are shared with Running Wild so a title looks the same in the app, in the game, and on the printed box. After the four bundled faces (Cousine, Roboto, Rock Salt, Fixedsys) the Font list holds every standard Logarktos font from `L:\Sync\logarktos-fonts.json`, installed for the user by `L:\Sync\Install-LogarktosFonts.ps1`, when that catalog is present; without it the list is the four bundled faces. Those are set by family name on screen and on the box, the package records the family beside the id so the mix opens on a computer without the catalog, and a game that does not carry the face shows the title in Roboto.
 
-**Print box** writes a PDF at actual size: the box to cut and fold, with the track list on its back, and the two cassette labels, on one A4 page. Every saved tape also carries it. See [documents/formats/cassette-box.md](documents/formats/cassette-box.md).
+**Print** writes a PDF of two A4 pages at actual size: the sheet folded into the plastic case, with the track list on its back, and the two cassette labels; then the card box the case slides into. Every saved tape also carries both. See [documents/formats/cassette-box.md](documents/formats/cassette-box.md).
 
-An opened tape shows its box in 3D and its tracks as they are printed on the back of a tape; the pencil above them opens the list that edits. See [documents/tape-pictures.md](documents/tape-pictures.md).
+An opened tape shows its cassette, its plastic case front and back, and its tracks as they are printed on the back of a tape; the pencil above them opens the list that edits. See [documents/tape-pictures.md](documents/tape-pictures.md).
 
-The top bar is icons named in their tooltips, in the site's three zones: Open (amber) and Import Markdown (orange) on the left; Save (lime), Save locked copy (violet) and Print box (pink) in the centre; New mix (emerald) on the right. It is a copy of CompanionKit's `TopBar` in `Views/TopBar.cs`, because a plain clone builds without the kit; keep the two the same. Ctrl+O opens a mix. Ctrl+S asks, then saves the edits into the mix's own file; a mix with no file yet asks for a place, as Save does. The window explains nothing on screen, and the status bar appears only when an action has something to say.
+The top bar is icons named in their tooltips, in the site's three zones: Open (amber) and Import Markdown (orange) on the left; Save (lime), Save locked copy (violet) and Print case and box (pink) in the centre; New mix (emerald) on the right. It is a copy of CompanionKit's `TopBar` in `Views/TopBar.cs`, because a plain clone builds without the kit; keep the two the same. Ctrl+O opens a mix. Ctrl+S asks, then saves the edits into the mix's own file; a mix with no file yet asks for a place, as Save does. The window explains nothing on screen, and the status bar appears only when an action has something to say.
 
 ---
 
@@ -116,7 +116,7 @@ Requirements: [.NET 9 SDK](https://dotnet.microsoft.com/download). Encoding pack
 
 ## Credits
 
-Roboto, Roboto Slab, Roboto Condensed, Roboto Mono and Cousine (SIL Open Font License 1.1); Rock Salt (Apache License 2.0); Fixedsys Excelsior (public domain / CC0); Font Awesome Free 6 (font under the SIL OFL 1.1, icons under CC BY 4.0). Each notice sits beside its font. Audio through [NAudio](https://github.com/naudio/NAudio) and [NVorbis](https://github.com/NVorbis/NVorbis); SOFA files read with [PureHDF](https://github.com/Apollo3zehn/PureHDF) (MIT); the built-in HRTF is the SADIE II D1 (Neumann KU100) set, University of York (Apache License 2.0, licence in `src/K7Mix.Core/Spatial/Hrtf/`); encoding through `ffmpeg`, printing through [Typst](https://typst.app), both installed separately.
+Roboto, Roboto Slab, Roboto Condensed, Roboto Mono, Cousine and Cooper Hewitt (SIL Open Font License 1.1); Rock Salt (Apache License 2.0); Fixedsys Excelsior (public domain / CC0); Font Awesome Free 6 (font under the SIL OFL 1.1, icons under CC BY 4.0). Each notice sits beside its font. Audio through [NAudio](https://github.com/naudio/NAudio) and [NVorbis](https://github.com/NVorbis/NVorbis); SOFA files read with [PureHDF](https://github.com/Apollo3zehn/PureHDF) (MIT); the built-in HRTF is the SADIE II D1 (Neumann KU100) set, University of York (Apache License 2.0, licence in `src/K7Mix.Core/Spatial/Hrtf/`); encoding through `ffmpeg`, printing through [Typst](https://typst.app), both installed separately.
 
 The software is open source; the music you put in a mix is not covered by it. Keep each track's licence, source and attribution with the mix (see `documents/formats/legal.md`).
 

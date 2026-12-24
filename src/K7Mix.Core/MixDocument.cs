@@ -16,6 +16,15 @@ public sealed class MixAppearance
 
     /// <summary>The stripes printed on the box and the label. None: the tape's colour and the title's.</summary>
     public List<HexColor> Stripes { get; } = [];
+
+    /// <summary>
+    /// A second face for the printed words, the maker's own: the title's <see cref="BrandWords"/>, the
+    /// subtitle and the credit. None: everything is in <see cref="Font"/>, and the credit in Roboto.
+    /// </summary>
+    public CassetteFont? BrandFont { get; set; }
+
+    /// <summary>The words at the title's two ends that take <see cref="BrandFont"/>, such as the maker's name.</summary>
+    public List<string> BrandWords { get; } = [];
 }
 
 /// <summary>
@@ -238,6 +247,8 @@ public sealed class MixDocument
         copy.Appearance.BackArtworkPath = Appearance.BackArtworkPath;
         copy.Appearance.LogoPath = Appearance.LogoPath;
         copy.Appearance.Stripes.AddRange(Appearance.Stripes);
+        copy.Appearance.BrandFont = Appearance.BrandFont;
+        copy.Appearance.BrandWords.AddRange(Appearance.BrandWords);
         foreach (var kv in UnknownFields) copy.UnknownFields[kv.Key] = kv.Value;
         copy.LicenseDocuments.AddRange(LicenseDocuments);
         foreach (var track in Tracks)

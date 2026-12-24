@@ -180,7 +180,7 @@ public sealed class PlayerService : Service
         if (!ReferenceEquals(_picturedMix, Mix))
         {
             _picturedMix = Mix;
-            _picture = Mix is null ? null : Cassette.Picture(Mix, 640);
+            _picture = Mix is null ? null : Cassette.Picture(Mix);
         }
         var about = new MediaMetadata.Builder()
             .PutString(MediaMetadata.MetadataKeyTitle, title)!.PutString(MediaMetadata.MetadataKeyAlbum, tape)!

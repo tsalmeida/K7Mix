@@ -5,7 +5,7 @@ namespace K7Mix.Core;
 public enum BoxPanel { Front, Back, Left, Right, Top, Bottom }
 
 /// <summary>
-/// The cassette's box as one piece of card, built like the tuck boxes Eidokanon lays out
+/// The card box the cassette's plastic case slides into, as one piece, built like the tuck boxes Eidokanon lays out
 /// (<c>TuckBoxDieline</c>): left side, back, right side and front in a row with the glue flap
 /// after the front, the lid above the back, the bottom below the front, a tuck flap on each,
 /// dust flaps above and below both sides, and a thumb notch in the front's top edge.
@@ -13,8 +13,8 @@ public enum BoxPanel { Front, Back, Left, Right, Top, Bottom }
 /// </summary>
 public static class CassetteBoxDieline
 {
-    // Inside: a 100.4 × 63.8 × 12 mm shell standing on its short side, with room to slide.
-    public const double Width = 66, Height = 102.5, Depth = 14;
+    // Inside: the plastic case, 69.8 × 109.5 × 16.5 mm, with room to slide.
+    public const double Width = 71, Height = 111, Depth = 17.5;
     public const double Glue = 11, Tuck = 13, Dust = 17, Notch = 7;
     public const double Bleed = 1.5, Safe = 3;
 

@@ -27,7 +27,6 @@
   <ItemGroup>
     <ProjectReference Include="..\K7Mix.Core\K7Mix.Core.csproj" />
     <!-- The desktop's own cassette and title faces. -->
-    <AndroidAsset Include="..\K7Mix\Assets\Cassette\TT-Cassette-Tape.png" Link="Assets\TT-Cassette-Tape.png" />
     <!-- The games' Walkman, which is not in the public repository. Without it the cassette stands in. -->
     <AndroidAsset Include="$(WalkmanPicture)" Link="Assets\walkman-large.png" Condition="Exists('$(WalkmanPicture)')" />
     <AndroidAsset Include="..\K7Mix\Assets\TitleFonts\*.ttf" Link="Assets\%(Filename)%(Extension)" />

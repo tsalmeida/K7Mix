@@ -145,6 +145,7 @@ public partial class MainWindow : Window
 
     private void RebuildTracks()
     {
+        BoxPicture.Apply(_mix, now: false); // its back lists them
         // Refresh the rows in place. Assigning TrackList.ItemsSource here would reset
         // the selection model and raise SelectionChanged, which lands in
         // BindSelectedTrack, rewrites the editors, and comes back through TextChanged
@@ -185,7 +186,7 @@ public partial class MainWindow : Window
     private void OnBoxClick(object? sender, RoutedEventArgs e)
     {
         BoxPicture.ShowWalkman = !BoxPicture.ShowWalkman;
-        Avalonia.Automation.AutomationProperties.SetName(BoxButton, BoxPicture.ShowWalkman ? "Box" : "Walkman");
+        Avalonia.Automation.AutomationProperties.SetName(BoxButton, BoxPicture.ShowWalkman ? "Case" : "Walkman");
     }
 
     private string FormatTrackRow(int i)
@@ -545,8 +546,8 @@ public partial class MainWindow : Window
         ReadMetadata();
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Print box",
-            SuggestedFileName = Sanitize(_mix.Title) + " - box.pdf",
+            Title = "Print",
+            SuggestedFileName = Sanitize(_mix.Title) + " - print.pdf",
             FileTypeChoices = [new FilePickerFileType("PDF") { Patterns = ["*.pdf"] }],
         });
         var path = file?.TryGetLocalPath();
@@ -559,7 +560,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            AppLog.Error("Print box", ex);
+            AppLog.Error("Print", ex);
             StatusText.Text = ex.Message;
         }
     }
