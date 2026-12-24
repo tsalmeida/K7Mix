@@ -16,4 +16,10 @@ internal static class Icons
 
     /// <summary>fa-pause</summary>
     public const string Pause = "";
+
+    /// <summary>fa-pen</summary>
+    public const string Edit = "\uf304";
+
+    /// <summary>fa-list-ol</summary>
+    public const string Card = "\uf0cb";
 }

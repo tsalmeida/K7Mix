@@ -112,7 +112,16 @@
             </Border>
             <Border Classes="section">
               <StackPanel Spacing="8">
-                <views:JewelCaseView x:Name="CaseView" Height="170" />
+                <Button x:Name="BoxButton" Click="OnBoxClick" Cursor="Hand"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Walkman">
+                  <Button.Template>
+                    <ControlTemplate>
+                      <ContentPresenter Content="{TemplateBinding Content}" />
+                    </ControlTemplate>
+                  </Button.Template>
+                  <views:BoxView x:Name="BoxPicture" Height="230" />
+                </Button>
               </StackPanel>
             </Border>
             <Border Classes="section">
@@ -167,6 +176,11 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
               <WrapPanel ItemSpacing="6" LineSpacing="6">
+                  <Button x:Name="EditTracksButton" Classes="pill cyan" Click="OnEditTracksClick"
+                          ToolTip.Tip="Edit tracks" AutomationProperties.Name="Edit tracks">
+                    <TextBlock x:Name="EditTracksIcon" Classes="icon" Text="&#xf304;" />
+                  </Button>
+                  <WrapPanel x:Name="TrackTools" ItemSpacing="6" LineSpacing="6">
                   <Button Classes="pill lime" Click="OnAddTracksClick"
                           ToolTip.Tip="Add tracks" AutomationProperties.Name="Add tracks">
                     <TextBlock Classes="icon" Text="&#x2b;" />
@@ -183,15 +197,21 @@
                           ToolTip.Tip="Remove track" AutomationProperties.Name="Remove track">
                     <TextBlock Classes="icon" Text="&#xf00d;" />
                   </Button>
+                  </WrapPanel>
               </WrapPanel>
             </StackPanel>
-            <ListBox x:Name="TrackList" SelectionChanged="OnTrackSelected">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Text="{Binding Text}" />
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+            <Panel>
+              <ListBox x:Name="TrackList" SelectionChanged="OnTrackSelected">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Text}" />
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <ScrollViewer x:Name="PrintedTracks" IsVisible="False">
+                <views:TrackCardView x:Name="PrintedCard" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,0,12,0" />
+              </ScrollViewer>
+            </Panel>
           </DockPanel>
         </Border>
 
@@ -264,7 +284,7 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <Border Classes="section">
+            <Border x:Name="TrackSection" Classes="section">
               <StackPanel Spacing="8">
                 <TextBlock Classes="heading" Text="Selected track" />
                 <TextBlock Classes="caption" Text="Title" />

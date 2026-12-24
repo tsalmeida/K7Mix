@@ -1,0 +1,132 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using K7Mix.Core;
+
+namespace K7Mix.Views;
+
+/// <summary>The tape in its box, or the Walkman playing it, whose reels turn with the tape.</summary>
+public sealed class BoxView : Control
+{
+    private const double SecondsPerTurn = 3.2;
+
+    private readonly DispatcherTimer _settle = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private MixDocument _mix = new();
+    private string _drawn = "";
+    private int _order;
+    private Bitmap? _box, _walkman;
+    private HexColor? _walkmanTape;
+    private bool _showWalkman, _playing, _framing;
+    private double _angle;
+    private TimeSpan? _last;
+
+    public BoxView()
+    {
+        RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
+        _settle.Tick += (_, _) => { _settle.Stop(); Redraw(); };
+    }
+
+    public bool ShowWalkman
+    {
+        get => _showWalkman;
+        set { _showWalkman = value && TapeArt.HasWalkman; InvalidateVisual(); Turn(); }
+    }
+
+    public bool Playing
+    {
+        set { if (_playing == value) return; _playing = value; Turn(); }
+    }
+
+    /// <summary>One of the Walkman's own keys was pressed. A click anywhere else is the button's round this.</summary>
+    public event Action<WalkmanKey>? KeyPressed;
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (!_showWalkman || _walkman is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        var place = Place(_walkman);
+        var at = e.GetPosition(this);
+        if (!place.Contains(at) || WalkmanPlate.KeyAt((at.X - place.X) / place.Width, (at.Y - place.Y) / place.Height) is not { } key) return;
+        e.Handled = true;
+        KeyPressed?.Invoke(key);
+    }
+
+    private Rect Place(Bitmap picture)
+    {
+        var size = picture.Size * Math.Min(Bounds.Width / picture.Size.Width, Bounds.Height / picture.Size.Height);
+        return new Rect(new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2), size);
+    }
+
+    /// <summary>Takes the mix as it is now. While it is being typed in, the box waits for a pause.</summary>
+    public void Apply(MixDocument mix, bool now)
+    {
+        _mix = mix;
+        _settle.Stop();
+        if (now) Redraw(); else _settle.Start();
+    }
+
+    private async void Redraw()
+    {
+        var look = _mix.Appearance;
+        var key = string.Join("\n", _mix.Title, look.Font.Id, look.TextColor, look.TapeColor, look.StickerColor, look.FrontArtworkPath);
+        if (key == _drawn) return;
+        _drawn = key;
+        var order = ++_order;
+        try
+        {
+            if (TapeArt.HasWalkman && _walkmanTape != look.TapeColor)
+            {
+                _walkman = TapeArt.Walkman(look.TapeColor);
+                _walkmanTape = look.TapeColor;
+            }
+            var (front, spine) = (TapeArt.Front(_mix), TapeArt.Spine(_mix));
+            var shot = await Task.Run(() => TapeBox.Render(front, spine, 960));
+            if (order != _order) return; // the mix changed meanwhile
+            _box = TapeArt.ToBitmap(shot.Bgra, shot.Width, shot.Height);
+            InvalidateVisual();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Drawing the box", ex);
+        }
+    }
+
+    private void Turn()
+    {
+        if (_framing || !_playing || !_showWalkman || TopLevel.GetTopLevel(this) is not { } top) return;
+        _framing = true;
+        _last = null;
+        top.RequestAnimationFrame(Frame);
+    }
+
+    private void Frame(TimeSpan now)
+    {
+        if (!_playing || !_showWalkman || TopLevel.GetTopLevel(this) is not { } top) { _framing = false; return; }
+        if (_last is { } last) _angle = (_angle - (now - last).TotalSeconds * 360 / SecondsPerTurn) % 360; // tape plays anticlockwise
+        _last = now;
+        InvalidateVisual();
+        top.RequestAnimationFrame(Frame);
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size)); // the whole area takes the click
+        var picture = _showWalkman ? _walkman : _box;
+        if (picture is null) return;
+        var place = Place(picture);
+        context.DrawImage(picture, new Rect(picture.Size), place);
+        if (!_showWalkman) return;
+        foreach (var (x, y, radius) in new[] { WalkmanPlate.LeftReel, WalkmanPlate.RightReel })
+        {
+            var hub = new Point(place.X + x * place.Width, place.Y + y * place.Height);
+            var r = radius * place.Width;
+            var turn = Matrix.CreateTranslation(-hub.X, -hub.Y) * Matrix.CreateRotation(_angle * Math.PI / 180) * Matrix.CreateTranslation(hub.X, hub.Y);
+            using (context.PushTransform(turn))
+            using (context.PushGeometryClip(new EllipseGeometry(new Rect(hub.X - r, hub.Y - r, 2 * r, 2 * r))))
+                context.DrawImage(picture, new Rect(picture.Size), place);
+        }
+    }
+}

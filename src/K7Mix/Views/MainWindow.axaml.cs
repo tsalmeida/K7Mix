@@ -21,6 +21,9 @@ public partial class MainWindow : Window
     private string? _packagePath;
     private int _suppressDepth;
     private string? _extractFolder;
+
+    /// <summary>An opened tape shows its printed track list; the list that edits is a button away.</summary>
+    private bool _editingTracks = true;
     private readonly ObservableCollection<TrackRow> _trackRows = [];
 
     private readonly DispatcherTimer _tick = new()
@@ -77,6 +80,17 @@ public partial class MainWindow : Window
         FontBox.ItemsSource = CassetteFont.All.Select(f => f.DisplayName).ToList();
         TransitionKindBox.ItemsSource = new[] { "none", "crossfade", "fadeout", "silence" };
         TrackList.ItemsSource = _trackRows;
+        BoxPicture.KeyPressed += key =>
+        {
+            switch (key)
+            {
+                case WalkmanKey.Stop: OnStopClick(null, null!); break;
+                case WalkmanKey.Play: OnPlayPauseClick(null, null!); break;
+                case WalkmanKey.Previous: OnPreviousClick(null, null!); break;
+                case WalkmanKey.Next: OnNextClick(null, null!); break;
+                default: OnBoxClick(null, null!); break;
+            }
+        };
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         Opened += (_, _) =>
@@ -119,10 +133,11 @@ public partial class MainWindow : Window
             TextColorBox.Text = _mix.Appearance.TextColor.ToHex();
             RebuildTracks();
             TapeView.Apply(_mix);
-            CaseView.Apply(_mix);
+            BoxPicture.Apply(_mix, now: true);
         }
         UpdateStatus();
         BindSelectedTrack();
+        ShowTracks();
         ShowRepeat();
         UpdateNowPlaying();
     }
@@ -147,6 +162,29 @@ public partial class MainWindow : Window
         }
         if (selected >= 0 && selected < _mix.Tracks.Count && TrackList.SelectedIndex != selected)
             TrackList.SelectedIndex = selected;
+        PrintedCard.Apply(_mix);
+    }
+
+    private void OnEditTracksClick(object? sender, RoutedEventArgs e)
+    {
+        _editingTracks = !_editingTracks;
+        ShowTracks();
+    }
+
+    private void ShowTracks()
+    {
+        TrackTools.IsVisible = TrackList.IsVisible = TrackSection.IsVisible = _editingTracks;
+        PrintedTracks.IsVisible = !_editingTracks;
+        EditTracksIcon.Text = _editingTracks ? Icons.Card : Icons.Edit;
+        var name = _editingTracks ? "Track list" : "Edit tracks";
+        ToolTip.SetTip(EditTracksButton, name);
+        Avalonia.Automation.AutomationProperties.SetName(EditTracksButton, name);
+    }
+
+    private void OnBoxClick(object? sender, RoutedEventArgs e)
+    {
+        BoxPicture.ShowWalkman = !BoxPicture.ShowWalkman;
+        Avalonia.Automation.AutomationProperties.SetName(BoxButton, BoxPicture.ShowWalkman ? "Box" : "Walkman");
     }
 
     private string FormatTrackRow(int i)
@@ -223,6 +261,7 @@ public partial class MainWindow : Window
         if (HexColor.TryParse(StickerColorBox.Text, out var sticker)) _mix.Appearance.StickerColor = sticker;
         if (HexColor.TryParse(TextColorBox.Text, out var text)) _mix.Appearance.TextColor = text;
         TapeView.Apply(_mix);
+        BoxPicture.Apply(_mix, now: false);
         RebuildTracks();
         UpdateStatus();
     }
@@ -236,6 +275,8 @@ public partial class MainWindow : Window
         {
             _mix.Appearance.Font = font;
             TapeView.Apply(_mix);
+            BoxPicture.Apply(_mix, now: true);
+            PrintedCard.Apply(_mix);
         }
     }
 
@@ -324,6 +365,7 @@ public partial class MainWindow : Window
         _player = null;
         _mix = new MixDocument();
         _packagePath = null;
+        _editingTracks = true;
         Bind();
         StatusText.Text = "";
     }
@@ -358,6 +400,7 @@ public partial class MainWindow : Window
             _player = null;
             _mix = result.Document;
             _packagePath = null;
+            _editingTracks = true;
             Bind();
             StatusText.Text = result.Issues.Items.Count == 0
                 ? $"Imported {Path.GetFileName(path)}."
@@ -392,6 +435,7 @@ public partial class MainWindow : Window
             _mix = K7mPackage.Load(path, _extractFolder);
             _packagePath = path;
             _settings.Remember(path);
+            _editingTracks = false;
             Bind();
             StatusText.Text = _mix.Locked
                 ? "This mix is locked."
@@ -788,6 +832,7 @@ public partial class MainWindow : Window
     private void UpdateNowPlaying()
     {
         PlayPauseIcon.Text = _player?.Transport.IsPlaying == true ? Icons.Pause : Icons.Play;
+        BoxPicture.Playing = _player?.Transport.IsPlaying == true;
         if (_player is null)
         {
             NowPlayingTitle.Text = "Nothing playing";

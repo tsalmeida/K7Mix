@@ -19,11 +19,7 @@ internal static class Cassette
     {
         var key = (look.TapeColor, look.StickerColor);
         if (Tinted.TryGetValue(key, out var ready)) return ready;
-        var bgra = Plate.Tint(look.TapeColor, look.StickerColor);
-        var colours = new int[bgra.Length / 4];
-        for (var i = 0; i < colours.Length; i++)
-            colours[i] = bgra[i * 4 + 3] << 24 | bgra[i * 4 + 2] << 16 | bgra[i * 4 + 1] << 8 | bgra[i * 4];
-        return Tinted[key] = Bitmap.CreateBitmap(colours, Plate.Width, Plate.Height, Bitmap.Config.Argb8888!)!;
+        return Tinted[key] = Picture(Plate.Tint(look.TapeColor, look.StickerColor), Plate.Width, Plate.Height);
     }
 
     /// <summary>The whole cassette as one still picture, for the notification and the lock screen.</summary>
@@ -83,30 +79,64 @@ internal static class Cassette
 
     private static readonly Dictionary<string, Typeface> Faces = [];
 
-    private static CassettePlate Load()
+    public static Bitmap Asset(string name)
     {
-        using var stream = Android.App.Application.Context.Assets!.Open("TT-Cassette-Tape.png");
-        using var picture = BitmapFactory.DecodeStream(stream, null, new BitmapFactory.Options { InScaled = false })!;
+        using var stream = Android.App.Application.Context.Assets!.Open(name);
+        return BitmapFactory.DecodeStream(stream, null, new BitmapFactory.Options { InScaled = false })!;
+    }
+
+    /// <summary>A picture's pixels. The picture is done with.</summary>
+    public static TapeBox.Picture Pixels(Bitmap picture)
+    {
         var colours = new int[picture.Width * picture.Height];
         picture.GetPixels(colours, 0, picture.Width, 0, 0, picture.Width, picture.Height);
         var bgra = new byte[colours.Length * 4];
         Buffer.BlockCopy(colours, 0, bgra, 0, bgra.Length); // ARGB integers lie in memory as B, G, R, A
-        return new CassettePlate(bgra, picture.Width, picture.Height);
+        var pixels = new TapeBox.Picture(bgra, picture.Width, picture.Height);
+        picture.Recycle();
+        return pixels;
+    }
+
+    public static Bitmap Picture(byte[] bgra, int width, int height)
+    {
+        var colours = new int[width * height];
+        Buffer.BlockCopy(bgra, 0, colours, 0, bgra.Length);
+        return Bitmap.CreateBitmap(colours, width, height, Bitmap.Config.Argb8888!)!;
+    }
+
+    private static CassettePlate Load()
+    {
+        var plate = Pixels(Asset("TT-Cassette-Tape.png"));
+        return new CassettePlate(plate.Bgra, plate.Width, plate.Height);
     }
 }
 
 /// <summary>The cassette on the page. Its reels turn while the tape plays.</summary>
-internal sealed class CassetteView(Context context, double tallest = 1) : View(context)
+internal class CassetteView(Context context, double tallest = 1) : View(context)
 {
     private const float SecondsPerTurn = 3.2f;
     private readonly Paint _picture = new(PaintFlags.FilterBitmap | PaintFlags.AntiAlias);
     private readonly Paint _reel = new(PaintFlags.FilterBitmap | PaintFlags.AntiAlias);
     private MixDocument? _mix;
     private Bitmap? _plate;
+    protected bool Turning => _turning;
     private bool _turning;
     private long _last;
     private float _angle;
     private double _tallest = tallest;
+
+    protected virtual double Aspect => Cassette.Plate.Width / (double)Cassette.Plate.Height;
+    protected virtual (double X, double Y, double Radius)[] Reels => [Cassette.Plate.LeftReel, Cassette.Plate.RightReel];
+    protected virtual Bitmap Plate(MixDocument mix) => Cassette.Tint(mix.Appearance);
+    protected virtual void Letter(Canvas canvas, MixDocument mix, float x, float y, float width, float height) =>
+        Cassette.DrawTitle(canvas, mix, x, y, width, height);
+
+    /// <summary>The picture has to be made again, for the view has another shape.</summary>
+    protected void Renew()
+    {
+        _plate = _mix is null ? null : Plate(_mix);
+        Invalidate();
+    }
 
     /// <summary>The most of the screen's height it may take.</summary>
     public double Tallest
@@ -124,7 +154,7 @@ internal sealed class CassetteView(Context context, double tallest = 1) : View(c
         if (!ReferenceEquals(mix, _mix))
         {
             _mix = mix;
-            _plate = mix is null ? null : Cassette.Tint(mix.Appearance);
+            _plate = mix is null ? null : Plate(mix);
             _angle = 0;
         }
         if (turning && !_turning) _last = SystemClock.UptimeMillis();
@@ -135,17 +165,15 @@ internal sealed class CassetteView(Context context, double tallest = 1) : View(c
     protected override void OnMeasure(int widthSpec, int heightSpec)
     {
         var width = MeasureSpec.GetSize(widthSpec);
-        var ratio = Cassette.Plate.Width / (double)Cassette.Plate.Height;
-        var height = Math.Min(width / ratio, Resources!.DisplayMetrics!.HeightPixels * _tallest);
+        var height = Math.Min(width / Aspect, Resources!.DisplayMetrics!.HeightPixels * _tallest);
         SetMeasuredDimension(width, (int)height);
     }
 
     protected override void OnDraw(Canvas canvas)
     {
         if (_mix is null || _plate is null) return;
-        var plate = Cassette.Plate;
-        var width = Math.Min(Width, Height * plate.Width / (float)plate.Height);
-        var height = width * plate.Height / plate.Width;
+        var width = Math.Min(Width, Height * _plate.Width / (float)_plate.Height);
+        var height = width * _plate.Height / _plate.Width;
         var x = (Width - width) / 2;
         var y = (Height - height) / 2;
         canvas.DrawBitmap(_plate, null, new RectF(x, y, x + width, y + height), _picture);
@@ -159,11 +187,11 @@ internal sealed class CassetteView(Context context, double tallest = 1) : View(c
         using (var shader = new BitmapShader(_plate, Shader.TileMode.Clamp!, Shader.TileMode.Clamp!))
         using (var place = new Matrix())
         {
-            place.SetScale(width / plate.Width, height / plate.Height);
+            place.SetScale(width / _plate.Width, height / _plate.Height);
             place.PostTranslate(x, y);
             shader.SetLocalMatrix(place);
             _reel.SetShader(shader);
-            foreach (var (cx, cy, radius) in new[] { plate.LeftReel, plate.RightReel })
+            foreach (var (cx, cy, radius) in Reels)
             {
                 var (px, py) = (x + (float)cx * width, y + (float)cy * height);
                 canvas.Save();
@@ -173,88 +201,288 @@ internal sealed class CassetteView(Context context, double tallest = 1) : View(c
             }
             _reel.SetShader(null);
         }
-        Cassette.DrawTitle(canvas, _mix, x, y, width, height);
+        Letter(canvas, _mix, x, y, width, height);
         if (_turning) PostInvalidateDelayed(33);
     }
 }
 
-/// <summary>The insert, laid flat as it prints: front, spine and back, with their pictures when the tape has them.</summary>
-internal sealed class CaseView(Context context, double tallest = 1) : View(context)
+/// <summary>The Walkman with this tape in it, its reels turning while it plays.</summary>
+internal sealed class WalkmanView(Context context, double tallest = 1) : CassetteView(context, tallest)
 {
-    // The desktop's own drawing of the card, two units a millimetre.
-    private const float CardWidth = 365, CardHeight = 168, Flap = 20, Front = 200, Spine = 25;
+    private static TapeBox.Picture? _bare;
+    private static (HexColor Tape, Bitmap Picture)? _last;
 
+    /// <summary>The games' Walkman is only in builds made beside their material; the cassette stands in for it.</summary>
+    public static bool Available { get; } =
+        Android.App.Application.Context.Assets!.List("")?.Contains(WalkmanPlate.FileName) == true;
+
+    protected override double Aspect => WalkmanPlate.Aspect;
+    protected override (double X, double Y, double Radius)[] Reels => [WalkmanPlate.LeftReel, WalkmanPlate.RightReel];
+    protected override void Letter(Canvas canvas, MixDocument mix, float x, float y, float width, float height) { }
+
+    protected override Bitmap Plate(MixDocument mix)
+    {
+        var tape = mix.Appearance.TapeColor;
+        if (_last is { } last && last.Tape == tape) return last.Picture;
+        var plate = Tinted(tape);
+        var picture = Cassette.Picture(plate.Bgra, plate.Width, plate.Height);
+        _last = (tape, picture);
+        return picture;
+    }
+
+    public static TapeBox.Picture Tinted(HexColor tape)
+    {
+        var bare = _bare ??= Cassette.Pixels(Cassette.Asset(WalkmanPlate.FileName));
+        return bare with { Bgra = WalkmanPlate.Tint(bare.Bgra, bare.Width, bare.Height, tape) };
+    }
+}
+
+/// <summary>The phone as the Walkman: it fills the screen, and its keys are the Walkman's own.</summary>
+internal sealed class WalkmanFace : CassetteView
+{
+    private readonly Paint _shade = new(PaintFlags.AntiAlias);
+    private WalkmanPlate.Face? _face;
+    private WalkmanKey? _down;
+
+    public WalkmanFace(Context context) : base(context)
+    {
+        SetBackgroundColor(Color.Black);
+        Clickable = true;
+    }
+
+    /// <summary>A key was pressed, or, with none, the Walkman itself.</summary>
+    public event Action<WalkmanKey?>? KeyPressed;
+
+    protected override (double X, double Y, double Radius)[] Reels =>
+        _face is null ? base.Reels : [_face.Place(WalkmanPlate.LeftReel), _face.Place(WalkmanPlate.RightReel)];
+
+    protected override Bitmap Plate(MixDocument mix)
+    {
+        _face = null;
+        if (!WalkmanView.Available) return base.Plate(mix);
+        _face = new WalkmanPlate.Face(WalkmanView.Tinted(mix.Appearance.TapeColor), Width > Height && Height > 0 ? Width / (double)Height : WalkmanPlate.Aspect);
+        return Cassette.Picture(_face.Picture.Bgra, _face.Picture.Width, _face.Picture.Height);
+    }
+
+    protected override void OnSizeChanged(int w, int h, int oldw, int oldh)
+    {
+        base.OnSizeChanged(w, h, oldw, oldh);
+        if (w > h) Renew();
+    }
+
+    protected override void OnMeasure(int widthSpec, int heightSpec) =>
+        SetMeasuredDimension(MeasureSpec.GetSize(widthSpec), MeasureSpec.GetSize(heightSpec));
+
+    protected override void OnDraw(Canvas canvas)
+    {
+        if (Width > Height) base.OnDraw(canvas); // upright only for the moment the screen turns
+    }
+
+    protected override void Letter(Canvas canvas, MixDocument mix, float x, float y, float width, float height)
+    {
+        if (_face is null) { base.Letter(canvas, mix, x, y, width, height); return; }
+        foreach (var key in WalkmanPlate.Keys)
+        {
+            // Play stays down while the tape runs, as on the machine.
+            var depth = key.Key == _down ? 95 : key.Key == WalkmanKey.Play && Turning ? 60 : 0;
+            if (depth == 0) continue;
+            var (left, top) = _face.Place(key.Left, key.Top);
+            var (right, bottom) = _face.Place(key.Right, key.Bottom);
+            _shade.Color = Color.Argb(depth, 0, 0, 0);
+            var round = height * 0.012f;
+            canvas.DrawRoundRect(new RectF(x + (float)left * width, y + (float)top * height, x + (float)right * width, y + (float)bottom * height), round, round, _shade);
+        }
+    }
+
+    private WalkmanKey? KeyAt(MotionEvent e)
+    {
+        if (_face is null) return null;
+        var width = Math.Min(Width, Height * _face.Picture.Width / (float)_face.Picture.Height);
+        var height = width * _face.Picture.Height / _face.Picture.Width;
+        return _face.KeyAt((e.GetX() - (Width - width) / 2) / width, (e.GetY() - (Height - height) / 2) / height);
+    }
+
+    public override bool OnTouchEvent(MotionEvent? e)
+    {
+        if (e is null) return false;
+        switch (e.ActionMasked)
+        {
+            case MotionEventActions.Down:
+                _down = KeyAt(e);
+                if (_down is not null) PerformHapticFeedback(FeedbackConstants.VirtualKey);
+                Invalidate();
+                return true;
+            case MotionEventActions.Up:
+                var (was, now) = (_down, KeyAt(e));
+                _down = null;
+                Invalidate();
+                if (was == now) KeyPressed?.Invoke(now);
+                return true;
+            case MotionEventActions.Cancel:
+                _down = null;
+                Invalidate();
+                return true;
+        }
+        return true;
+    }
+}
+
+/// <summary>The tape in its box.</summary>
+internal sealed class BoxView(Context context, double tallest) : View(context)
+{
+    private const int CardWidth = 1200;
     private readonly Paint _paint = new(PaintFlags.FilterBitmap | PaintFlags.AntiAlias);
     private MixDocument? _mix;
-    private Bitmap? _front, _back;
+    private Bitmap? _picture;
 
     public void Show(MixDocument? mix)
     {
         if (ReferenceEquals(mix, _mix)) return;
         _mix = mix;
-        _front = Picture(mix?.Appearance.FrontArtworkPath);
-        _back = Picture(mix?.Appearance.BackArtworkPath);
+        _picture = null;
         Invalidate();
+        if (mix is null) return;
+        Task.Run(() =>
+        {
+            try
+            {
+                var shot = TapeBox.Render(Front(mix), Spine(mix), 900);
+                var picture = Cassette.Picture(shot.Bgra, shot.Width, shot.Height);
+                Post(() =>
+                {
+                    if (!ReferenceEquals(mix, _mix)) return;
+                    _picture = picture;
+                    Invalidate();
+                });
+            }
+            catch (Exception ex)
+            {
+                Android.Util.Log.Error("K7Mix", $"The box could not be drawn: {ex}");
+            }
+        });
     }
 
-    private static Bitmap? Picture(string? path) =>
-        string.IsNullOrWhiteSpace(path) || !File.Exists(path) ? null
-            : BitmapFactory.DecodeFile(path, new BitmapFactory.Options { InSampleSize = 2 });
+    private static TapeBox.Picture Front(MixDocument mix)
+    {
+        var look = mix.Appearance;
+        return Card(TapeBox.FrontAspect, look.StickerColor, (canvas, box) =>
+        {
+            if (Art(look.FrontArtworkPath) is { } art)
+            {
+                var scale = Math.Max(box.Width() / art.Width, box.Height() / art.Height);
+                var (w, h) = ((int)(box.Width() / scale), (int)(box.Height() / scale));
+                var (l, t) = ((art.Width - w) / 2, (art.Height - h) / 2);
+                canvas.DrawBitmap(art, new Rect(l, t, l + w, t + h), box, new Paint(PaintFlags.FilterBitmap));
+                art.Recycle();
+                return;
+            }
+            box.Inset(box.Width() * 0.08f, box.Height() * 0.2f);
+            Cassette.DrawFitted(canvas, Cassette.Title(mix), look.Font, Cassette.Colour(look.TextColor), box, 0.42f);
+        });
+    }
+
+    private static TapeBox.Picture Spine(MixDocument mix)
+    {
+        var look = mix.Appearance;
+        return Card(TapeBox.SpineAspect, look.TapeColor, (canvas, box) =>
+        {
+            box.Inset(box.Width() * 0.04f, box.Height() * 0.08f);
+            Cassette.DrawFitted(canvas, Cassette.Title(mix), look.Font, Cassette.Colour(look.TapeColor.ContrastingInk()), box, 0.74f);
+        });
+    }
+
+    private static TapeBox.Picture Card(double aspect, HexColor paper, Action<Canvas, RectF> print)
+    {
+        var height = (int)Math.Round(CardWidth / aspect);
+        var card = Bitmap.CreateBitmap(CardWidth, height, Bitmap.Config.Argb8888!)!;
+        using var canvas = new Canvas(card);
+        canvas.DrawColor(Cassette.Colour(paper));
+        print(canvas, new RectF(0, 0, CardWidth, height));
+        return Cassette.Pixels(card);
+    }
+
+    private static Bitmap? Art(string? path) =>
+        string.IsNullOrWhiteSpace(path) || !File.Exists(path) ? null : BitmapFactory.DecodeFile(path);
 
     protected override void OnMeasure(int widthSpec, int heightSpec)
     {
         var width = MeasureSpec.GetSize(widthSpec);
-        SetMeasuredDimension(width, (int)Math.Min(width * CardHeight / CardWidth, Resources!.DisplayMetrics!.HeightPixels * tallest));
+        SetMeasuredDimension(width, (int)Math.Min(width / TapeBox.Aspect, Resources!.DisplayMetrics!.HeightPixels * tallest));
     }
 
     protected override void OnDraw(Canvas canvas)
     {
-        if (_mix is not { } mix) return;
-        var k = Math.Min(Width / CardWidth, Height / CardHeight);
-        canvas.Translate((Width - CardWidth * k) / 2, (Height - CardHeight * k) / 2);
-        canvas.Scale(k, k);
-        var look = mix.Appearance;
-        var (tape, ink) = (Cassette.Colour(look.TapeColor), Cassette.Colour(look.TextColor));
-        byte Light(byte c) => (byte)(c + (255 - c) * 0.7);
-        Fill(new RectF(0, 0, CardWidth, CardHeight), Color.Rgb(Light(tape.R), Light(tape.G), Light(tape.B)));
+        if (_picture is null) return;
+        var width = Math.Min(Width, Height * _picture.Width / (float)_picture.Height);
+        var height = width * _picture.Height / _picture.Width;
+        var (x, y) = ((Width - width) / 2, (Height - height) / 2);
+        canvas.DrawBitmap(_picture, null, new RectF(x, y, x + width, y + height), _paint);
+    }
+}
 
-        var front = new RectF(0, Flap, Front, CardHeight - Flap);
-        var spine = new RectF(Front, Flap, Front + Spine, CardHeight - Flap);
-        var back = new RectF(Front + Spine, Flap, CardWidth, CardHeight - Flap);
-        Fill(front, Cassette.Colour(look.StickerColor));
-        Fill(back, Cassette.Colour(look.StickerColor));
-        Fill(spine, tape);
+/// <summary>The tracks as the back of the tape prints them. It is paper: nothing on it answers a finger.</summary>
+internal sealed class TrackCardView : View
+{
+    private readonly TextPaint _ink = new(PaintFlags.AntiAlias);
+    private readonly Paint _paper = new(), _grain = new(), _rim = new() { StrokeWidth = 3 };
+    private MixDocument? _mix;
+    private List<TrackCard.Line> _lines = [];
+    private float _edge, _row;
 
-        if (_front is not null) Crop(_front, front);
-        else Cassette.DrawFitted(canvas, Cassette.Title(mix), look.Font, ink, Inset(front, 14, 34), 0.5f);
-        if (_back is not null) Crop(_back, back);
-        else
+    public TrackCardView(Context context) : base(context)
+    {
+        var tile = Cassette.Picture(TrackCard.Grain(), TrackCard.GrainSize, TrackCard.GrainSize);
+        _rim.SetStyle(Paint.Style.Stroke);
+        _grain.SetShader(new BitmapShader(tile, Shader.TileMode.Repeat!, Shader.TileMode.Repeat!));
+    }
+
+    /// <summary>Whether this is another tape than before.</summary>
+    public bool Show(MixDocument? mix)
+    {
+        if (ReferenceEquals(mix, _mix)) return false;
+        _mix = mix;
+        if (mix is not null)
         {
-            var text = !string.IsNullOrWhiteSpace(mix.Description) ? mix.Description : mix.License;
-            Cassette.DrawFitted(canvas, text, CassetteFont.Roboto, ink, Inset(back, 10, 10), 0.1f);
+            // A face that is only on the computer: the typewriter's.
+            _ink.SetTypeface(Cassette.Face(mix.Appearance.Font.Bundled ? mix.Appearance.Font : CassetteFont.Cousine));
+            _ink.Color = Cassette.Colour(mix.Appearance.TextColor);
+            var ink = mix.Appearance.TextColor;
+            _rim.Color = Color.Argb(70, ink.R, ink.G, ink.B);
+            _paper.Color = Cassette.Colour(mix.Appearance.StickerColor);
         }
-        canvas.Save();
-        canvas.Rotate(-90, spine.CenterX(), spine.CenterY());
-        var (half, thick) = (spine.Height() / 2 - 6, Spine / 2 - 4);
-        Cassette.DrawFitted(canvas, Cassette.Title(mix), look.Font, Cassette.Colour(look.TapeColor.ContrastingInk()),
-            new RectF(spine.CenterX() - half, spine.CenterY() - thick, spine.CenterX() + half, spine.CenterY() + thick), 0.75f);
-        canvas.Restore();
+        ContentDescription = mix is null ? null : string.Join("\n", mix.Tracks.Select(t => t.Title));
+        RequestLayout();
+        Invalidate();
+        return true;
+    }
 
-        _paint.Color = Color.Argb(0x55, 0, 0, 0);
-        canvas.DrawRect(Front - 1, Flap, Front, CardHeight - Flap, _paint);
-        canvas.DrawRect(Front + Spine - 1, Flap, Front + Spine, CardHeight - Flap, _paint);
-        canvas.DrawRect(0, Flap - 1, CardWidth, Flap, _paint);
-        canvas.DrawRect(0, CardHeight - Flap, CardWidth, CardHeight - Flap + 1, _paint);
+    protected override void OnMeasure(int widthSpec, int heightSpec)
+    {
+        var width = MeasureSpec.GetSize(widthSpec);
+        var unit = Android.Util.TypedValue.ApplyDimension(Android.Util.ComplexUnitType.Sp, 1, Resources!.DisplayMetrics);
+        var (type, edge) = TrackCard.Fit(width / unit, 17, 12);
+        _ink.TextSize = (float)type * unit;
+        _edge = (float)edge * unit;
+        _row = Math.Max(_ink.TextSize * 1.45f, (_ink.Descent() - _ink.Ascent()) * 1.08f);
+        _lines = _mix is null ? [] : TrackCard.Lay(_mix, Math.Max(1, width - 2 * _edge), s => _ink.MeasureText(s));
+        SetMeasuredDimension(width, (int)(_lines.Count * _row + 2 * _edge));
+    }
 
-        void Fill(RectF box, Color colour) { _paint.Color = colour; canvas.DrawRect(box, _paint); }
-        void Crop(Bitmap art, RectF box)
+    protected override void OnDraw(Canvas canvas)
+    {
+        if (_mix is null) return;
+        canvas.DrawRect(0, 0, Width, Height, _paper);
+        canvas.DrawRect(0, 0, Width, Height, _grain);
+        // The card's cut edge, so one in the page's own colour still reads as a card.
+        canvas.DrawRect(1.5f, 1.5f, Width - 1.5f, Height - 1.5f, _rim);
+        var rest = (_row - (_ink.Descent() - _ink.Ascent())) / 2 - _ink.Ascent();
+        for (var i = 0; i < _lines.Count; i++)
         {
-            var scale = Math.Max(box.Width() / art.Width, box.Height() / art.Height);
-            var (w, h) = ((int)(box.Width() / scale), (int)(box.Height() / scale));
-            var (l, t) = ((art.Width - w) / 2, (art.Height - h) / 2);
-            _paint.Color = Color.Black;
-            canvas.DrawBitmap(art, new Rect(l, t, l + w, t + h), box, _paint);
+            var (line, top) = (_lines[i], _edge + i * _row);
+            canvas.DrawText(line.Text, _edge, top + rest, _ink);
+            canvas.DrawText(line.Dots, _edge + (float)line.DotsX, top + rest, _ink);
+            canvas.DrawText(line.Time, _edge + (float)line.TimeX, top + rest, _ink);
+            if (line.Ruled) canvas.DrawRect(_edge, top + _row - 6, Width - _edge, top + _row - 4, _ink);
         }
-        static RectF Inset(RectF box, float dx, float dy) => new(box.Left + dx, box.Top + dy, box.Right - dx, box.Bottom - dy);
     }
 }

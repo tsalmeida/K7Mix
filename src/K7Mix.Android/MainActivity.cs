@@ -11,7 +11,8 @@ using K7Mix.Core;
 
 namespace K7Mix.Droid;
 
-/// <summary>Two pages in one window: the tapes, with the one in the player above them, and that tape with its tracks.</summary>
+/// <summary>Two pages in one window: the tapes, under the Walkman playing one of them,
+/// and that tape: its box and its printed tracks. Over both, the phone can become the Walkman.</summary>
 [Activity(Label = "K7 Mix", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
@@ -21,16 +22,20 @@ public sealed class MainActivity : Activity
     private const int PickTape = 1;
 
     private TextView _title = null!;
-    private ImageButton _back = null!, _add = null!, _case = null!;
+    private ImageButton _back = null!, _add = null!;
     private DeckButton _previous = null!, _play = null!, _stop = null!, _next = null!, _repeat = null!, _once = null!;
-    private ListView _list = null!;
+    private ScrollView _tracks = null!;
+    private TrackCardView _card = null!;
+    private FrameLayout _middle = null!;
     private GridView _shelf = null!;
-    private LinearLayout _deck = null!;
-    private CassetteView _cassette = null!;
-    private CaseView _insert = null!;
+    private LinearLayout _deck = null!, _body = null!;
+    private CassetteView _walkman = null!;
+    private BoxView _box = null!;
+    private WalkmanFace _face = null!;
+    private View _pages = null!;
     private TextView _track = null!, _side = null!, _clock = null!;
     private ProgressBar _progress = null!;
-    private bool _showCase;
+    private bool _watching; // the phone is the Walkman
     private bool _visible;
     private readonly Handler _ticks = new(Looper.MainLooper!);
     private TextView _message = null!;
@@ -71,7 +76,8 @@ public sealed class MainActivity : Activity
         PlayerService.Changed -= Refresh;
         _visible = false;
         _ticks.RemoveCallbacksAndMessages(null);
-        _cassette.Show(PlayerService.Current?.Mix, false);
+        _walkman.Show(PlayerService.Current?.Mix, false);
+        _face.Show(_watching ? PlayerService.Current?.Mix : null, false);
         base.OnPause();
     }
 
@@ -130,6 +136,7 @@ public sealed class MainActivity : Activity
 
     private void OpenTape(string path)
     {
+        _watching = false;
         _onTape = true;
         if (PlayerService.Current?.TapePath != path || PlayerService.Current.Player is null) PlayerService.Open(this, path);
         Refresh();
@@ -138,7 +145,8 @@ public sealed class MainActivity : Activity
 #pragma warning disable CA1422 // the predictive back callback needs Android 13; this works on all
     public override void OnBackPressed()
     {
-        if (_onTape) { _onTape = false; Refresh(); }
+        if (_onTape && _watching) { _watching = false; Refresh(); }
+        else if (_onTape) { _onTape = false; Refresh(); }
         else MoveTaskToBack(true);
     }
 #pragma warning restore CA1422
@@ -158,16 +166,19 @@ public sealed class MainActivity : Activity
         _title.SetPadding(Dp(20), 0, Dp(12), 0);
         _add = Icon(Resource.Drawable.add, "Add a tape", Pick);
         _add.ImageTintList = Tint(Resource.Color.play);
-        _case = Icon(Resource.Drawable.insert, "Case", () => { _showCase = !_showCase; Refresh(); });
         bar.AddView(_back);
         bar.AddView(_title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
-        bar.AddView(_case);
         bar.AddView(_add);
         root.AddView(bar);
-        root.AddView(BuildDeck());
+        _body = new LinearLayout(this);
+        _body.AddView(BuildDeck());
 
-        var middle = new FrameLayout(this);
-        _list = new ListView(this) { DividerHeight = 0 };
+        _middle = new FrameLayout(this);
+        _card = new TrackCardView(this);
+        _tracks = new ScrollView(this);
+        _tracks.SetPadding(Dp(16), Dp(4), Dp(16), Dp(16));
+        _tracks.SetClipToPadding(false);
+        _tracks.AddView(_card);
         _shelf = new GridView(this) { NumColumns = -1, StretchMode = StretchMode.StretchColumnWidth };
         _shelf.SetColumnWidth(Dp(160));
         _shelf.SetHorizontalSpacing(Dp(16));
@@ -178,11 +189,12 @@ public sealed class MainActivity : Activity
         _message = new TextView(this) { Gravity = GravityFlags.Center, TextSize = 16 };
         _message.SetPadding(Dp(24), Dp(24), Dp(24), Dp(24));
         _busy = new ProgressBar(this);
-        middle.AddView(_list);
-        middle.AddView(_shelf);
-        middle.AddView(_message);
-        middle.AddView(_busy, new FrameLayout.LayoutParams(Dp(48), Dp(48), GravityFlags.Center));
-        root.AddView(middle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
+        _middle.AddView(_tracks);
+        _middle.AddView(_shelf);
+        _middle.AddView(_message);
+        _middle.AddView(_busy, new FrameLayout.LayoutParams(Dp(48), Dp(48), GravityFlags.Center));
+        _body.AddView(_middle);
+        root.AddView(_body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
 
         _transport = Row();
         _transport.SetGravity(GravityFlags.Center);
@@ -199,16 +211,68 @@ public sealed class MainActivity : Activity
         foreach (var b in new[] { _previous, _play, _stop, _next, _repeat, _once })
             _transport.AddView(b, new LinearLayout.LayoutParams(0, Dp(72), 1));
         root.AddView(_transport);
-        return root;
+
+        _pages = root;
+        _face = new WalkmanFace(this) { Visibility = ViewStates.Gone };
+        _face.KeyPressed += Press;
+        var window = new FrameLayout(this);
+        window.AddView(root);
+        window.AddView(_face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+        return window;
     }
 
-    /// <summary>The cassette (or its case), the track that is playing and how far it is.</summary>
+    private void Press(WalkmanKey? key)
+    {
+        var service = PlayerService.Current;
+        switch (key)
+        {
+            case WalkmanKey.Stop: service?.Stop(); break;
+            case WalkmanKey.Play: service?.Toggle(); break;
+            case WalkmanKey.Previous: service?.Player?.Previous(); break;
+            case WalkmanKey.Next: service?.Player?.Next(); break;
+            default: _watching = false; Refresh(); break; // eject, or the Walkman itself: back to the box
+        }
+    }
+
+    /// <summary>Gives the whole screen, lying on its side, to the Walkman, or gives it back.</summary>
+    private void Become(bool walkman)
+    {
+        if (_face.Visibility == ViewStates.Visible == walkman) return;
+        _face.Visibility = walkman ? ViewStates.Visible : ViewStates.Gone;
+        _pages.Visibility = walkman ? ViewStates.Invisible : ViewStates.Visible;
+        RequestedOrientation = walkman ? ScreenOrientation.SensorLandscape : ScreenOrientation.Unspecified;
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            var bars = Window!.InsetsController!;
+            Window.Attributes!.LayoutInDisplayCutoutMode = walkman ? LayoutInDisplayCutoutMode.Always : LayoutInDisplayCutoutMode.Default;
+            Window.Attributes = Window.Attributes;
+#pragma warning disable CA1422 // from Android 15 every window is so already
+            Window.SetDecorFitsSystemWindows(!walkman);
+#pragma warning restore CA1422
+            bars.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+            if (walkman) bars.Hide(WindowInsets.Type.SystemBars());
+            else bars.Show(WindowInsets.Type.SystemBars());
+        }
+        else
+        {
+#pragma warning disable CA1422, CS0618 // the only way before Android 11
+            Window!.DecorView.SystemUiVisibility = walkman
+                ? (StatusBarVisibility)(SystemUiFlags.ImmersiveSticky | SystemUiFlags.Fullscreen | SystemUiFlags.HideNavigation |
+                                        SystemUiFlags.LayoutFullscreen | SystemUiFlags.LayoutHideNavigation | SystemUiFlags.LayoutStable)
+                : 0;
+#pragma warning restore CA1422, CS0618
+        }
+    }
+
+    /// <summary>The Walkman or the box, the track that is playing and how far it is.</summary>
     private View BuildDeck()
     {
         _deck = new LinearLayout(this) { Orientation = Orientation.Vertical };
         _deck.SetPadding(Dp(16), Dp(4), Dp(16), Dp(8));
-        _cassette = new CassetteView(this, 0.4);
-        _insert = new CaseView(this, 0.4);
+        _walkman = WalkmanView.Available ? new WalkmanView(this, 0.4) : new CassetteView(this, 0.4);
+        _box = new BoxView(this, 0.3);
+        _box.Click += (_, _) => { _watching = true; Refresh(); };
+        Name(_box, "Walkman");
         _track = new TextView(this) { TextSize = 20, Gravity = GravityFlags.CenterHorizontal, Ellipsize = Android.Text.TextUtils.TruncateAt.End };
         _track.SetSingleLine(true);
         _track.SetTypeface(null, TypefaceStyle.Bold);
@@ -224,8 +288,8 @@ public sealed class MainActivity : Activity
         foreach (var t in new[] { _side, _clock }) t.SetTextColor(new Color(GetColor(Resource.Color.faint)));
         under.AddView(_side, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         under.AddView(_clock);
-        foreach (var v in new View[] { _cassette, _insert, _track, _progress, under }) _deck.AddView(v);
-        _deck.Click += (_, _) => { _onTape = true; Refresh(); };
+        foreach (var v in new View[] { _walkman, _box, _track, _progress, under }) _deck.AddView(v);
+        _deck.Click += (_, _) => { (_onTape, _watching) = (true, false); Refresh(); };
         _deck.LongClick += (_, _) => { if (PlayerService.Current?.TapePath is { } path) AskDelete(new FileInfo(path)); };
         return _deck;
     }
@@ -242,7 +306,7 @@ public sealed class MainActivity : Activity
         if (PlayerService.Current?.Player?.Transport is not { } t) return;
         var (at, of) = (t.PositionInSpan, t.CurrentTrackSpan);
         _progress.Progress = of > TimeSpan.Zero ? (int)(1000 * (at / of)) : 0;
-        _clock.Text = $"{Clock(at)} / {Clock(of)}";
+        _clock.Text = $"{Clock(at)} / {MixValidator.FormatMinutes(of)}";
     }
 
     private void Refresh()
@@ -250,28 +314,34 @@ public sealed class MainActivity : Activity
         var service = PlayerService.Current;
         if (_onTape && service?.TapePath is null && service is not null) _onTape = false;
         var mix = service?.Mix;
-        var showCase = _onTape && _showCase;
+        var watching = _onTape && _watching && mix is not null;
         var error = _onTape ? service?.Error : null;
 
         _back.Visibility = _onTape ? ViewStates.Visible : ViewStates.Gone;
         _add.Visibility = _onTape ? ViewStates.Gone : ViewStates.Visible;
-        _case.Visibility = !_onTape || mix is null ? ViewStates.Gone : ViewStates.Visible;
-        _case.SetImageResource(_showCase ? Resource.Drawable.cassette : Resource.Drawable.insert);
-        Name(_case, _showCase ? "Cassette" : "Case");
         _deck.Visibility = mix is null ? ViewStates.Gone : ViewStates.Visible;
-        _cassette.Visibility = showCase ? ViewStates.Gone : ViewStates.Visible;
-        _insert.Visibility = showCase ? ViewStates.Visible : ViewStates.Gone;
-        _cassette.Show(mix, _visible && !showCase && service?.IsPlaying == true);
-        _insert.Show(mix);
-        // On its side the phone is too low for the whole cassette and the shelf under it.
-        _cassette.Tallest = !_onTape && Resources!.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape ? 0.15 : 0.4;
+        _walkman.Visibility = _onTape ? ViewStates.Gone : ViewStates.Visible;
+        _box.Visibility = _onTape ? ViewStates.Visible : ViewStates.Gone;
+        _walkman.Show(mix, _visible && !_onTape && service?.IsPlaying == true);
+        if (_onTape) _box.Show(mix);
+        if (watching) _face.Show(mix, _visible && service?.IsPlaying == true);
+        Become(watching);
+        // Upright, the picture is above the tracks or the shelf. On its side, the phone has them side by side.
+        const int full = ViewGroup.LayoutParams.MatchParent;
+        var wide = Resources!.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape;
+        _body.Orientation = wide ? Orientation.Horizontal : Orientation.Vertical;
+        _deck.LayoutParameters = wide ? new LinearLayout.LayoutParams(0, full, 1)
+            : new LinearLayout.LayoutParams(full, ViewGroup.LayoutParams.WrapContent);
+        _middle.LayoutParameters = wide ? new LinearLayout.LayoutParams(0, full, 1) : new LinearLayout.LayoutParams(full, 0, 1);
+        _deck.SetGravity(wide ? GravityFlags.CenterVertical : GravityFlags.Top);
+        _walkman.Tallest = 0.38;
         _deck.Clickable = _deck.LongClickable = _deck.Focusable = !_onTape;
         _deck.ContentDescription = _onTape || mix is null ? null : Cassette.Title(mix);
         _title.Text = !_onTape ? "K7 Mix" : mix is { Title.Length: > 0 } ? mix.Title : System.IO.Path.GetFileNameWithoutExtension(service?.TapePath);
         _message.Text = error ?? "";
         _busy.Visibility = _onTape && mix is null && error is null ? ViewStates.Visible : ViewStates.Gone;
         _transport.Visibility = service?.Player is not null ? ViewStates.Visible : ViewStates.Gone;
-        _list.Visibility = _onTape && error is null ? ViewStates.Visible : ViewStates.Gone;
+        _tracks.Visibility = _onTape && error is null ? ViewStates.Visible : ViewStates.Gone;
         _shelf.Visibility = _onTape ? ViewStates.Gone : ViewStates.Visible;
 
         if (service?.Player is not null)
@@ -300,8 +370,7 @@ public sealed class MainActivity : Activity
 
         if (_onTape)
         {
-            var twice = service?.PlayLoopsOnce == false;
-            Show(mix?.Tracks.Select((t, i) => (t.Title, Clock(t.Duration) + (t.Loop && twice ? " × 2" : ""), i == current)).ToList() ?? [], current);
+            if (_card.Show(mix)) _tracks.ScrollTo(0, 0);
         }
         else
         {
@@ -311,14 +380,6 @@ public sealed class MainActivity : Activity
             if (state != _shelved) _shelf.Adapter = new Shelf(this, _tapes);
             _shelved = state;
         }
-    }
-
-    private void Show(List<(string Text, string Side, bool Current)> rows, int reveal)
-    {
-        if (_list.Adapter is Rows same && same.Count == rows.Count) same.Set(rows);
-        else _list.Adapter = new Rows(this, rows);
-        if (reveal >= 0 && (reveal < _list.FirstVisiblePosition || reveal > _list.LastVisiblePosition))
-            _list.SetSelection(Math.Max(0, reveal - 2));
     }
 
     private void Pick()
@@ -429,42 +490,6 @@ public sealed class MainActivity : Activity
             ((CassetteView)cell.GetChildAt(0)!).Show(mix, false);
             ((TextView)cell.GetChildAt(1)!).Text = name;
             return cell;
-        }
-    }
-
-    private sealed class Rows(MainActivity owner, List<(string Text, string Side, bool Current)> rows) : BaseAdapter
-    {
-        private List<(string Text, string Side, bool Current)> _rows = rows;
-        public override int Count => _rows.Count;
-        public override Java.Lang.Object? GetItem(int position) => null;
-        public override long GetItemId(int position) => position;
-
-        public void Set(List<(string Text, string Side, bool Current)> next)
-        {
-            if (_rows.SequenceEqual(next)) return;
-            _rows = next;
-            NotifyDataSetChanged();
-        }
-
-        public override View GetView(int position, View? convert, ViewGroup? parent)
-        {
-            var row = convert as LinearLayout;
-            if (row is null)
-            {
-                row = owner.Row();
-                row.SetPadding(owner.Dp(20), owner.Dp(6), owner.Dp(20), owner.Dp(6));
-                row.AddView(new TextView(owner) { TextSize = 17 }, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
-                row.AddView(new TextView(owner) { TextSize = 13 });
-            }
-            var (text, side, current) = _rows[position];
-            var name = (TextView)row.GetChildAt(0)!;
-            var extra = (TextView)row.GetChildAt(1)!;
-            name.Text = text;
-            name.SetTypeface(null, current ? TypefaceStyle.Bold : TypefaceStyle.Normal);
-            name.SetTextColor(new Color(owner.GetColor(current ? Resource.Color.play : Resource.Color.ink)));
-            extra.Text = side;
-            extra.SetTextColor(new Color(owner.GetColor(Resource.Color.faint)));
-            return row;
         }
     }
 }
