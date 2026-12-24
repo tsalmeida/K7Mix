@@ -12,8 +12,20 @@ public sealed class TrackCardView : Control
     private const double LargestType = 18, SmallestType = 12, Leading = 1.45, Widest = 760;
     private static IBrush? _grain;
     private MixDocument? _mix;
+    private int _playing = -1;
 
     public TrackCardView() => IsHitTestVisible = false;
+
+    /// <summary>The track the tape is on, whose line is in bold; -1 for none.</summary>
+    public int Playing
+    {
+        set
+        {
+            if (value == _playing) return;
+            _playing = value;
+            InvalidateVisual();
+        }
+    }
 
     public void Apply(MixDocument mix)
     {
@@ -49,17 +61,21 @@ public sealed class TrackCardView : Control
         var ink = new SolidColorBrush(TapeArt.Colour(mix.Appearance.TextColor), 0.92);
         var (type, edge) = TrackCard.Fit(Bounds.Width, LargestType, SmallestType);
         var (y, row) = (edge, Row(face, type));
-        void Print(string text, double x)
+        var bold = new Pen(ink, type * TrackCard.Bold, lineJoin: PenLineJoin.Round);
+        void Print(string text, double x, bool playing)
         {
             if (text.Length == 0) return;
             var laid = TapeArt.Text(text, face, type, ink);
-            context.DrawText(laid, new Point(edge + x, y + (row - laid.Height) / 2));
+            var at = new Point(edge + x, y + (row - laid.Height) / 2);
+            if (playing && laid.BuildGeometry(at) is { } letters) context.DrawGeometry(ink, bold, letters);
+            else context.DrawText(laid, at);
         }
         foreach (var line in Lay(mix, face, type, Bounds.Width - 2 * edge))
         {
-            Print(line.Text, 0);
-            Print(line.Dots, line.DotsX);
-            Print(line.Time, line.TimeX);
+            var playing = _playing >= 0 && line.Track == _playing;
+            Print(line.Text, 0, playing);
+            Print(line.Dots, line.DotsX, playing);
+            Print(line.Time, line.TimeX, playing);
             if (line.Ruled) context.FillRectangle(ink, new Rect(edge, y + row - 3, Bounds.Width - 2 * edge, 1));
             y += row;
         }

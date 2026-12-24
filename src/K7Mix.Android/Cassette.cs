@@ -385,12 +385,24 @@ internal sealed class TrackCardView : View
     private MixDocument? _mix;
     private List<TrackCard.Line> _lines = [];
     private float _edge, _row;
+    private int _playing = -1;
 
     public TrackCardView(Context context) : base(context)
     {
         var tile = Cassette.Picture(TrackCard.Grain(), TrackCard.GrainSize, TrackCard.GrainSize);
         _rim.SetStyle(Paint.Style.Stroke);
         _grain.SetShader(new BitmapShader(tile, Shader.TileMode.Repeat!, Shader.TileMode.Repeat!));
+    }
+
+    /// <summary>The track the tape is on, whose line is in bold; -1 for none.</summary>
+    public int Playing
+    {
+        set
+        {
+            if (value == _playing) return;
+            _playing = value;
+            Invalidate();
+        }
     }
 
     /// <summary>Whether this is another tape than before.</summary>
@@ -436,6 +448,9 @@ internal sealed class TrackCardView : View
         for (var i = 0; i < _lines.Count; i++)
         {
             var (line, top) = (_lines[i], _edge + i * _row);
+            var playing = _playing >= 0 && line.Track == _playing;
+            _ink.SetStyle(playing ? Paint.Style.FillAndStroke : Paint.Style.Fill);
+            _ink.StrokeWidth = playing ? _ink.TextSize * (float)TrackCard.Bold : 0;
             canvas.DrawText(line.Text, _edge, top + rest, _ink);
             canvas.DrawText(line.Dots, _edge + (float)line.DotsX, top + rest, _ink);
             canvas.DrawText(line.Time, _edge + (float)line.TimeX, top + rest, _ink);

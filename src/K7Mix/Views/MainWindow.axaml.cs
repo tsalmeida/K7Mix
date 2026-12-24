@@ -91,6 +91,7 @@ public partial class MainWindow : Window
                 default: OnBoxClick(null, null!); break;
             }
         };
+        AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         Opened += (_, _) =>
@@ -413,6 +414,28 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Ctrl+O and Ctrl+S, taken before the box being typed in can have them.</summary>
+    private void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.Control || e.Key is not (Key.O or Key.S)) return;
+        e.Handled = true;
+        if (e.Key == Key.O) OnOpenClick(sender, e);
+        else SaveEdits();
+    }
+
+    /// <summary>Saves into the tape's own file once that is confirmed. One with no file yet asks for a place, as the button does.</summary>
+    private async void SaveEdits()
+    {
+        if (_mix.Locked || string.IsNullOrWhiteSpace(_packagePath))
+        {
+            OnSaveClick(null, null!);
+            return;
+        }
+        var (mix, path) = (_mix, _packagePath);
+        if (await ConfirmWindow.AskAsync(this, $"Save edits to {Path.GetFileName(path)}?", "Save", "Cancel") && ReferenceEquals(mix, _mix))
+            Save(path, lockedCopy: false);
+    }
+
     private async void OnOpenClick(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -482,8 +505,17 @@ public partial class MainWindow : Window
             SuggestedFileName = suggested,
             FileTypeChoices = [new FilePickerFileType("K7 Mix") { Patterns = ["*.k7m"] }],
         });
-        var path = file?.TryGetLocalPath();
-        if (path is null) return;
+        if (file?.TryGetLocalPath() is { } path) Save(path, lockedCopy);
+    }
+
+    private void Save(string path, bool lockedCopy)
+    {
+        ReadMetadata();
+        if (!MixValidator.CanExport(_mix, out var issues))
+        {
+            StatusText.Text = issues.ToString().Replace(Environment.NewLine, " · ");
+            return;
+        }
         try
         {
             foreach (var track in _mix.Tracks)
@@ -830,6 +862,9 @@ public partial class MainWindow : Window
     {
         PlayPauseIcon.Text = _player?.Transport.IsPlaying == true ? Icons.Pause : Icons.Play;
         BoxPicture.Playing = _player?.Transport.IsPlaying == true;
+        PrintedCard.Playing = _player is { LastError: null or "", Transport: { State: not TransportState.Stopped, CurrentTrack: { } on } }
+            ? _mix.Tracks.IndexOf(on)
+            : -1;
         if (_player is null)
         {
             NowPlayingTitle.Text = "Nothing playing";

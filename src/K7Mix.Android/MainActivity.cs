@@ -371,6 +371,7 @@ public sealed class MainActivity : Activity
         if (_onTape)
         {
             if (_card.Show(mix)) _tracks.ScrollTo(0, 0);
+            _card.Playing = service?.Player?.Transport.State is null or TransportState.Stopped ? -1 : current;
         }
         else
         {

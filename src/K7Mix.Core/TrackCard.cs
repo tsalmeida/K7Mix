@@ -11,8 +11,13 @@ public static class TrackCard
     public static (double Type, double Edge) Fit(double width, double type, double smallest) =>
         (Math.Clamp(width / 24, smallest, type), Math.Min(type * 1.5, width * 0.065));
 
-    /// <summary>One printed line. A long title takes several, and only its last has the dots and the time.</summary>
-    public readonly record struct Line(string Text, bool Heading, bool Ruled, string Dots, double DotsX, string Time, double TimeX);
+    /// <summary>One printed line. A long title takes several, and only its last has the dots and the time.
+    /// <paramref name="Track"/> is its place on the tape, or -1 for a line that is not a track's.</summary>
+    public readonly record struct Line(string Text, bool Heading, bool Ruled, string Dots, double DotsX, string Time, double TimeX, int Track = -1);
+
+    /// <summary>How much thicker the playing track's line is inked, as a share of the type's size. The letters keep
+    /// their widths, so nothing on the card moves, and a face without a bold of its own has one.</summary>
+    public const double Bold = 0.05;
 
     public static List<Line> Lay(MixDocument mix, double width, Func<string, double> measure)
     {
@@ -38,7 +43,7 @@ public static class TrackCard
                 for (var n = 0; n < side.Count; n++) lines.Add(new Line(side[n], true, n == side.Count - 1, "", 0, "", 0));
             }
             var title = Wrap(mix.Tracks[i].Title.Trim(), room, measure);
-            foreach (var part in title.SkipLast(1)) lines.Add(new Line(part, false, false, "", 0, "", 0));
+            foreach (var part in title.SkipLast(1)) lines.Add(new Line(part, false, false, "", 0, "", 0, i));
 
             var last = title[^1];
             var timeX = width - measure(times[i]);
@@ -46,7 +51,7 @@ public static class TrackCard
             var right = Math.Floor((width - timeX) / dot + 0.999) * dot;
             var from = measure(last);
             var count = Math.Max(0, (int)Math.Floor((width - right - from) / dot));
-            lines.Add(new Line(last, false, false, new string('.', count), width - right - count * dot, times[i], timeX));
+            lines.Add(new Line(last, false, false, new string('.', count), width - right - count * dot, times[i], timeX, i));
         }
         return lines;
     }

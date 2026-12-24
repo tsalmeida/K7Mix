@@ -72,6 +72,15 @@ public class TapePictureTests
     }
 
     [Fact]
+    public void Every_line_of_a_track_knows_its_place_on_the_tape()
+    {
+        var mix = Mix(("One", 60), ("Transition 1-2", 30), ("Something in the Way and a great deal more", 60));
+        mix.SideBStartTrack = 3;
+        mix.Tracks[1].Unlisted = true;
+        Assert.Equal([-1, 0, -1, -1, 2, 2], TrackCard.Lay(mix, 34, s => s.Length).Select(l => l.Track));
+    }
+
+    [Fact]
     public void The_dots_reach_the_time_however_small_the_unit()
     {
         var line = Assert.Single(TrackCard.Lay(Mix(("One", 60)), 58, s => s.Length * 0.2), l => !l.Heading);

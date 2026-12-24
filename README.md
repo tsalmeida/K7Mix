@@ -59,7 +59,7 @@ Those identifiers, font files and measurements are shared with Running Wild so a
 
 An opened tape shows its box in 3D and its tracks as they are printed on the back of a tape; the pencil above them opens the list that edits. See [documents/tape-pictures.md](documents/tape-pictures.md).
 
-The top bar is icons named in their tooltips, in the site's three zones: Open (amber) and Import Markdown (orange) on the left; Save (lime), Save locked copy (violet) and Print box (pink) in the centre; New mix (emerald) on the right. It is a copy of CompanionKit's `TopBar` in `Views/TopBar.cs`, because a plain clone builds without the kit; keep the two the same. The window explains nothing on screen, and the status bar appears only when an action has something to say.
+The top bar is icons named in their tooltips, in the site's three zones: Open (amber) and Import Markdown (orange) on the left; Save (lime), Save locked copy (violet) and Print box (pink) in the centre; New mix (emerald) on the right. It is a copy of CompanionKit's `TopBar` in `Views/TopBar.cs`, because a plain clone builds without the kit; keep the two the same. Ctrl+O opens a mix. Ctrl+S asks, then saves the edits into the mix's own file; a mix with no file yet asks for a place, as Save does. The window explains nothing on screen, and the status bar appears only when an action has something to say.
 
 ---
 

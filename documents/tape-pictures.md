@@ -4,7 +4,7 @@ Three pictures of a tape, the same on the desktop and on Android. `K7Mix.Core` m
 
 - **The box** (`CassetteBox`) is the printed card box in 3D, turned as Eidokanon's tuck boxes are, with the cassette standing before it. It is drawn with Skia from the same faces the PDF prints (`formats/cassette-box.md`), so what is shown is what folds.
 - **The Walkman** (`WalkmanPlate`) is the games' own (`game-integration/K7Mix-in-games.md`), with the tape's shell colour in the window and the hubs turning. `WalkmanPlate.Face` grows it to a phone's screen by mirroring strips of its leather, so nothing is stretched. The keys are eject, stop, play, previous and next.
-- **The tracks** (`TrackCard`) are printed in the tape's title face and colours: title, dots, time. A track marked `unlisted` is left off. Dots and times stand in columns. On the phone a face that is only on the computer becomes Cousine.
+- **The tracks** (`TrackCard`) are printed in the tape's title face and colours: title, dots, time. A track marked `unlisted` is left off. Dots and times stand in columns. The line of the track the tape is on is in bold, paused or playing, and none is once it stops; during a passage between tracks, which is not printed, none is. The bold is a thicker inking of the same letters, so no line moves. The printed box never has it. On the phone a face that is only on the computer becomes Cousine.
 
 ## The Walkman's picture is not in this repository
 
