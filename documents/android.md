@@ -1,6 +1,6 @@
 # K7 Mix on an Android phone
 
-A player for `.k7m` tapes made on the computer. The tapes on the phone stand on a shelf as their own cassettes. An open tape shows its cassette, with reels that turn while it plays, or its case (the button at the top right), the track that is playing and how far it is, the side, and the tracks. The buttons are Previous, Play/Pause, Stop, Next, the loop (see `formats/looping.md`) and **Play twice / Play once** for the tracks the tape repeats. The last two are remembered. It plays a tape in order and strictly without gaps, transitions included. It keeps playing with the screen off or another app in front, and the notification, the lock screen and a headset have Previous, Play/Pause and Next. Taking the headphones out pauses it, and so does a call, after which it goes on. The notification and the lock screen show the cassette. No editing, encoding or printing.
+A player for `.k7m` tapes made on the computer. The tapes on the phone stand on a shelf as their own cassettes. The tape in the player stays above the shelf, playing, with its track and progress; tapping it goes back to it, and it changes only when another tape is tapped. An open tape shows its cassette, with reels that turn while it plays, or its case (the button at the top right), the track that is playing and how far it is, the side, and the tracks. The buttons are Previous, Play/Pause, Stop, Next, the loop (see `formats/looping.md`) and **Play twice / Play once** for the tracks the tape repeats. The last two are remembered. It plays a tape in order and strictly without gaps, transitions included. It keeps playing with the screen off or another app in front, and the notification, the lock screen and a headset have Previous, Play/Pause and Next. Taking the headphones out pauses it, and so does a call, after which it goes on. The notification and the lock screen show the cassette. No editing, encoding or printing.
 
 ## How it stays gapless
 
@@ -24,7 +24,7 @@ Android 8 or later, 64-bit. It is signed with this computer's debug key: an APK 
 - Opening a `.k7m` from Files with *K7 Mix* copies it in.
 - By cable: `adb push "Quiet Rooms.k7m" /sdcard/Android/data/org.tekhnexos.k7mix/files/`
 
-Tapping a tape opens it and plays from the first track. Holding a tape offers to delete it.
+Tapping a tape opens it and plays from the first track. Holding a tape, on the shelf or in the player, offers to delete it.
 
 To start a tape from the computer: `adb shell "am start -n $(adb shell cmd package resolve-activity --brief org.tekhnexos.k7mix | tail -1) --es tape 'Quiet Rooms.k7m'"`.
 

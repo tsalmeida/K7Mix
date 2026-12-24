@@ -11,7 +11,7 @@ using K7Mix.Core;
 
 namespace K7Mix.Droid;
 
-/// <summary>Two pages in one window: the tapes, and the tape that is open.</summary>
+/// <summary>Two pages in one window: the tapes, with the one in the player above them, and that tape with its tracks.</summary>
 [Activity(Label = "K7 Mix", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
@@ -71,8 +71,14 @@ public sealed class MainActivity : Activity
         PlayerService.Changed -= Refresh;
         _visible = false;
         _ticks.RemoveCallbacksAndMessages(null);
-        _cassette.Show(_onTape ? PlayerService.Current?.Mix : null, false);
+        _cassette.Show(PlayerService.Current?.Mix, false);
         base.OnPause();
+    }
+
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        Refresh();
     }
 
     /// <summary>A tape opened from Files or another app, or named by adb.</summary>
@@ -219,13 +225,15 @@ public sealed class MainActivity : Activity
         under.AddView(_side, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         under.AddView(_clock);
         foreach (var v in new View[] { _cassette, _insert, _track, _progress, under }) _deck.AddView(v);
+        _deck.Click += (_, _) => { _onTape = true; Refresh(); };
+        _deck.LongClick += (_, _) => { if (PlayerService.Current?.TapePath is { } path) AskDelete(new FileInfo(path)); };
         return _deck;
     }
 
     private void Tick()
     {
         if (!_visible) return;
-        if (_onTape) ShowPosition();
+        ShowPosition();
         _ticks.PostDelayed(Tick, 500);
     }
 
@@ -241,19 +249,24 @@ public sealed class MainActivity : Activity
     {
         var service = PlayerService.Current;
         if (_onTape && service?.TapePath is null && service is not null) _onTape = false;
-        var mix = _onTape ? service?.Mix : null;
+        var mix = service?.Mix;
+        var showCase = _onTape && _showCase;
         var error = _onTape ? service?.Error : null;
 
         _back.Visibility = _onTape ? ViewStates.Visible : ViewStates.Gone;
         _add.Visibility = _onTape ? ViewStates.Gone : ViewStates.Visible;
-        _case.Visibility = mix is null ? ViewStates.Gone : ViewStates.Visible;
+        _case.Visibility = !_onTape || mix is null ? ViewStates.Gone : ViewStates.Visible;
         _case.SetImageResource(_showCase ? Resource.Drawable.cassette : Resource.Drawable.insert);
         Name(_case, _showCase ? "Cassette" : "Case");
         _deck.Visibility = mix is null ? ViewStates.Gone : ViewStates.Visible;
-        _cassette.Visibility = _showCase ? ViewStates.Gone : ViewStates.Visible;
-        _insert.Visibility = _showCase ? ViewStates.Visible : ViewStates.Gone;
-        _cassette.Show(mix, _visible && !_showCase && service?.IsPlaying == true);
+        _cassette.Visibility = showCase ? ViewStates.Gone : ViewStates.Visible;
+        _insert.Visibility = showCase ? ViewStates.Visible : ViewStates.Gone;
+        _cassette.Show(mix, _visible && !showCase && service?.IsPlaying == true);
         _insert.Show(mix);
+        // On its side the phone is too low for the whole cassette and the shelf under it.
+        _cassette.Tallest = !_onTape && Resources!.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape ? 0.15 : 0.4;
+        _deck.Clickable = _deck.LongClickable = _deck.Focusable = !_onTape;
+        _deck.ContentDescription = _onTape || mix is null ? null : Cassette.Title(mix);
         _title.Text = !_onTape ? "K7 Mix" : mix is { Title.Length: > 0 } ? mix.Title : System.IO.Path.GetFileNameWithoutExtension(service?.TapePath);
         _message.Text = error ?? "";
         _busy.Visibility = _onTape && mix is null && error is null ? ViewStates.Visible : ViewStates.Gone;
@@ -277,21 +290,23 @@ public sealed class MainActivity : Activity
             _once.Visibility = service.Mix?.Tracks.Any(t => t.Loop) == true ? ViewStates.Visible : ViewStates.Gone;
         }
 
+        var current = service?.Player?.Transport.DisplayedTrackIndex ?? -1;
+        if (mix is not null && current >= 0)
+        {
+            _track.Text = mix.Tracks[current].Title;
+            _side.Text = mix.SideLabelOf(current);
+            ShowPosition();
+        }
+
         if (_onTape)
         {
-            var current = service?.Player?.Transport.DisplayedTrackIndex ?? -1;
             var twice = service?.PlayLoopsOnce == false;
             Show(mix?.Tracks.Select((t, i) => (t.Title, Clock(t.Duration) + (t.Loop && twice ? " × 2" : ""), i == current)).ToList() ?? [], current);
-            if (mix is not null && current >= 0)
-            {
-                _track.Text = mix.Tracks[current].Title;
-                _side.Text = mix.SideLabelOf(current);
-                ShowPosition();
-            }
         }
         else
         {
-            _tapes = Library.Tapes();
+            // The tape in the player stands above the shelf, not on it.
+            _tapes = Library.Tapes().Where(f => mix is null || f.FullName != service?.TapePath).ToList();
             var state = string.Join("|", _tapes.Select(f => $"{f.FullName}{f.LastWriteTimeUtc.Ticks}"));
             if (state != _shelved) _shelf.Adapter = new Shelf(this, _tapes);
             _shelved = state;

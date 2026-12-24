@@ -106,6 +106,18 @@ internal sealed class CassetteView(Context context, double tallest = 1) : View(c
     private bool _turning;
     private long _last;
     private float _angle;
+    private double _tallest = tallest;
+
+    /// <summary>The most of the screen's height it may take.</summary>
+    public double Tallest
+    {
+        set
+        {
+            if (_tallest == value) return;
+            _tallest = value;
+            RequestLayout();
+        }
+    }
 
     public void Show(MixDocument? mix, bool turning)
     {
@@ -124,7 +136,7 @@ internal sealed class CassetteView(Context context, double tallest = 1) : View(c
     {
         var width = MeasureSpec.GetSize(widthSpec);
         var ratio = Cassette.Plate.Width / (double)Cassette.Plate.Height;
-        var height = Math.Min(width / ratio, Resources!.DisplayMetrics!.HeightPixels * tallest);
+        var height = Math.Min(width / ratio, Resources!.DisplayMetrics!.HeightPixels * _tallest);
         SetMeasuredDimension(width, (int)height);
     }
 

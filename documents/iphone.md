@@ -26,3 +26,5 @@ Tapes live in the app's folder, which the **Files** app shows under *On My iPhon
 - Swipe a tape left to delete it. Pull down to refresh.
 
 Tapping a tape opens it and starts playing from the first track.
+
+Going back to the list closes the tape. Still to do, as on Android (`android.md`): the tape goes on playing, and its cassette stays above the list as the way back to it.
