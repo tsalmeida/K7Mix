@@ -120,7 +120,7 @@ public static class CassetteBox
         {
             double Measure(string s) { using var pen = BoxFonts.Pen(look.Plain, s, size); return pen.MeasureText(s); }
             var lines = TrackCard.Lay(look.Mix, room.Width, Measure);
-            var row = size * 1.34;
+            var row = size * (size < 2.2 ? 1.2 : 1.34); // a long list sits closer rather than smaller
             var height = lines.Sum(l => Tall(l) * row);
             var turned = lines.Count(l => !l.Heading && l.Time.Length == 0); // a title that takes two lines
             if (size > 1.5 && (height > room.Height || (turned > 0 && size > 1.95))) continue;

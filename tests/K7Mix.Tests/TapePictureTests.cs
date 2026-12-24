@@ -72,6 +72,13 @@ public class TapePictureTests
     }
 
     [Fact]
+    public void The_dots_reach_the_time_however_small_the_unit()
+    {
+        var line = Assert.Single(TrackCard.Lay(Mix(("One", 60)), 58, s => s.Length * 0.2), l => !l.Heading);
+        Assert.InRange(line.TimeX - (line.DotsX + line.Dots.Length * 0.2), -0.01, 0.41);
+    }
+
+    [Fact]
     public void The_box_and_the_labels_fit_one_a4_sheet_inside_the_printers_margin()
     {
         var (left, top, right, bottom) = CassetteBox.PrintedArea;

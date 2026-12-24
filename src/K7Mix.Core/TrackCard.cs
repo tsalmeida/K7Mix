@@ -17,7 +17,7 @@ public static class TrackCard
     public static List<Line> Lay(MixDocument mix, double width, Func<string, double> measure)
     {
         var lines = new List<Line>();
-        var dot = Math.Max(0.5, measure("."));
+        var dot = Math.Max(width / 2000, measure("."));
         // Room for the longest time and a few dots before it, on every line, so titles all break at one place.
         var times = mix.Tracks.Select(t => MixValidator.FormatMinutes(t.Duration)).ToList();
         var listed = Enumerable.Range(0, mix.Tracks.Count).Where(i => !mix.Tracks[i].Unlisted).ToList();
