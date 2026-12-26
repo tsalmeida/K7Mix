@@ -137,15 +137,25 @@ public static class K7mPackage
 
     /// <summary>
     /// The tape's title, colours and track list without unpacking its audio, for a
-    /// list of tapes. The document's file paths lead nowhere. Null when unreadable.
+    /// list of tapes. The document's file paths lead nowhere, except those of its
+    /// artwork when it is given a folder to put it in. Null when unreadable.
     /// </summary>
-    public static MixDocument? Peek(string path)
+    public static MixDocument? Peek(string path, string? artwork = null)
     {
         try
         {
             using var zip = ZipFile.OpenRead(path);
             using var json = zip.GetEntry(ManifestName)?.Open();
-            return json is null ? null : JsonSerializer.Deserialize<ManifestDto>(json, JsonOptions)?.ToDocument("");
+            if (json is null) return null;
+            if (artwork is not null)
+            {
+                foreach (var entry in zip.Entries.Where(e => e.Name is not ("" or "." or "..") && e.FullName == "artwork/" + e.Name))
+                {
+                    Directory.CreateDirectory(Path.Combine(artwork, "artwork"));
+                    entry.ExtractToFile(Path.Combine(artwork, "artwork", entry.Name), overwrite: true);
+                }
+            }
+            return JsonSerializer.Deserialize<ManifestDto>(json, JsonOptions)?.ToDocument(artwork ?? "");
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException
                                        or MixValidationException or UnauthorizedAccessException)

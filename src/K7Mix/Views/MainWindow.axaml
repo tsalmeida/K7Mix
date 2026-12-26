@@ -107,14 +107,9 @@
           <StackPanel Spacing="12">
             <Border Classes="section">
               <StackPanel Spacing="8">
-                <views:CassetteView x:Name="TapeView" Height="200" />
-              </StackPanel>
-            </Border>
-            <Border Classes="section">
-              <StackPanel Spacing="8">
                 <Button x:Name="BoxButton" Click="OnBoxClick" Cursor="Hand"
                         HorizontalAlignment="Stretch"
-                        AutomationProperties.Name="Walkman">
+                        AutomationProperties.Name="Tape">
                   <Button.Template>
                     <ControlTemplate>
                       <ContentPresenter Content="{TemplateBinding Content}" />
@@ -138,6 +133,10 @@
                           ToolTip.Tip="Stop" AutomationProperties.Name="Stop">
                     <TextBlock Classes="icon" Text="&#xf04d;" />
                   </Button>
+                  <Button Classes="pill blue" Click="OnPreviousClick"
+                          ToolTip.Tip="Previous track" AutomationProperties.Name="Previous track">
+                    <TextBlock Classes="icon" Text="&#xf048;" />
+                  </Button>
                   <Button Classes="pill amber" Click="OnNextClick"
                           ToolTip.Tip="Next track" AutomationProperties.Name="Next track">
                     <TextBlock Classes="icon" Text="&#xf051;" />
@@ -148,6 +147,10 @@
                       <TextBlock Classes="icon" Text="&#xf363;" />
                       <TextBlock x:Name="RepeatLabel" IsVisible="False" VerticalAlignment="Center" />
                     </StackPanel>
+                  </Button>
+                  <Button x:Name="PlaysButton" Classes="pill purple" Click="OnPlaysClick" IsVisible="False">
+                    <TextBlock x:Name="PlaysLabel" FontWeight="Bold" VerticalAlignment="Center"
+                               Foreground="{StaticResource TkxPurple}" />
                   </Button>
                 </WrapPanel>
                 <TextBlock x:Name="NowPlayingTitle" Classes="subheading"
@@ -160,9 +163,7 @@
                     <Rectangle x:Name="ProgressFill" Width="0"
                                HorizontalAlignment="Left"
                                Fill="{DynamicResource TkxAccent}" />
-                    <Rectangle x:Name="LoopMark" Width="2" IsVisible="False"
-                               HorizontalAlignment="Left"
-                               Fill="{DynamicResource TkxText}" />
+                    <Panel x:Name="LoopMarks" />
                   </Panel>
                 </Border>
                 <TextBlock x:Name="NowPlayingText" Classes="caption" TextWrapping="Wrap" />

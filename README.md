@@ -57,7 +57,7 @@ Those identifiers, font files and measurements are shared with Running Wild so a
 
 **Print** writes a PDF of two A4 pages at actual size: the sheet folded into the plastic case, with the track list on its back, and the two cassette labels; then the card box the case slides into. Every saved tape also carries both. See [documents/formats/cassette-box.md](documents/formats/cassette-box.md).
 
-An opened tape shows its cassette, its plastic case front and back, and its tracks as they are printed on the back of a tape; the pencil above them opens the list that edits. See [documents/tape-pictures.md](documents/tape-pictures.md).
+An opened tape shows its plastic case front and back, its cassette or the Walkman playing it, a click changing from one to the next, and its tracks as they are printed on the back of a tape; the pencil above them opens the list that edits. See [documents/tape-pictures.md](documents/tape-pictures.md).
 
 The top bar is icons named in their tooltips, in the site's three zones: Open (amber) and Import Markdown (orange) on the left; Save (lime), Save locked copy (violet) and Print case and box (pink) in the centre; New mix (emerald) on the right. It is a copy of CompanionKit's `TopBar` in `Views/TopBar.cs`, because a plain clone builds without the kit; keep the two the same. Ctrl+O opens a mix. Ctrl+S asks, then saves the edits into the mix's own file; a mix with no file yet asks for a place, as Save does. The window explains nothing on screen, and the status bar appears only when an action has something to say.
 
@@ -67,9 +67,9 @@ The top bar is icons named in their tooltips, in the site's three zones: Open (a
 
 Preferred maximum 90 minutes, hard maximum 120 minutes, for the whole mix. Exceeding 90 minutes is a non-blocking notice; exceeding 120 minutes blocks export. The limits never change audio quality.
 
-Each boundary is `none`, `crossfade Ds`, `fadeout Ds` or `silence Ds`. Skip always honours that boundary, including a zero-duration `none`. Further skip requests while a transition is running are ignored. Play/Pause and Stop remain available. Previous is the same kind of skip, into the previous track (and from the first track back to the last); it does not seek inside the current one. There is no seeking or direct track selection, and no way to disable transition-honouring skip. The keyboard's media keys (play, pause, stop, next, previous) drive those controls.
+Each boundary is `none`, `crossfade Ds`, `fadeout Ds` or `silence Ds`. Skip always honours that boundary, and never cuts: into a track marked `none` it crossfades, while the tape reaching that boundary by itself stays gapless. Further skip requests while a transition is running are ignored. Play/Pause and Stop remain available. Previous is the same kind of skip, into the previous track (and from the first track back to the last); it does not seek inside the current one. There is no seeking or direct track selection, and no way to disable transition-honouring skip. The keyboard's media keys (play, pause, stop, next, previous) drive those controls.
 
-**Looping** takes three forms, all seamless to the sample: a track marked `loop` plays twice; the listener's loop button beside Play, Stop and Next cycles *loop the tape* (the default: after the last track the tape comes back to the first), *loop this track*, and *no loop* (stop after the last track). See `documents/formats/looping.md`.
+**Looping** takes three forms, all seamless to the sample: a track marked `loop` plays twice, or 1, 3, 5, 7 or 10 times when the listener chooses so; the listener's loop button beside Play, Stop and Next cycles *loop the tape* (the default: after the last track the tape comes back to the first), *loop this track*, and *no loop* (stop after the last track). See `documents/formats/looping.md`.
 
 ---
 

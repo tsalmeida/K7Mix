@@ -41,8 +41,8 @@ public sealed class PlayerService : Service
     public string? Error { get; private set; }
     public RepeatMode Repeat { get; private set; } = RepeatMode.Tape;
 
-    /// <summary>Tracks the tape plays twice are played once. The listener's choice, kept for every tape.</summary>
-    public bool PlayLoopsOnce { get; private set; }
+    /// <summary>How many times the tracks a tape repeats are played. The listener's choice, kept for every tape.</summary>
+    public int LoopPlays { get; private set; } = 2;
 
     public bool IsPlaying => Player?.Transport.IsPlaying == true;
 
@@ -60,7 +60,7 @@ public sealed class PlayerService : Service
         Current = this;
         var kept = Settings();
         Repeat = (RepeatMode)kept.GetInt("repeat", (int)RepeatMode.Tape);
-        PlayLoopsOnce = kept.GetBoolean("once", false);
+        LoopPlays = kept.GetInt("plays", kept.GetBoolean("once", false) ? 1 : 2);
         var notices = (NotificationManager)GetSystemService(NotificationService)!;
         notices.CreateNotificationChannel(new NotificationChannel(Channel, "Playing", NotificationImportance.Low));
         _session = new MediaSession(this, "K7 Mix");
@@ -103,7 +103,7 @@ public sealed class PlayerService : Service
                 {
                     if (TapePath != path) return;
                     Mix = mix;
-                    Player = new MixPlayer(mix, () => _output = new AudioTrackOutput()) { Repeat = Repeat, PlayLoopsOnce = PlayLoopsOnce };
+                    Player = new MixPlayer(mix, () => _output = new AudioTrackOutput()) { Repeat = Repeat, LoopPlays = LoopPlays };
                     Player.Changed += (_, _) => _main.Post(Raise);
                     Toggle();
                 });
@@ -144,11 +144,11 @@ public sealed class PlayerService : Service
         Raise();
     }
 
-    public void ToggleOnce()
+    public void CyclePlays()
     {
-        PlayLoopsOnce = !PlayLoopsOnce;
-        Settings().Edit()!.PutBoolean("once", PlayLoopsOnce)!.Apply();
-        if (Player is not null) Player.PlayLoopsOnce = PlayLoopsOnce;
+        LoopPlays = MixTransport.NextLoopChoice(LoopPlays);
+        Settings().Edit()!.PutInt("plays", LoopPlays)!.Apply();
+        if (Player is not null) Player.LoopPlays = LoopPlays;
         Raise();
     }
 

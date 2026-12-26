@@ -38,7 +38,7 @@ public sealed class MixPlayer : IDisposable
     private long _framesRendered;
     private long _ticksIssued;
     private readonly System.Timers.Timer _clock;
-    private (int Track, bool Transitioning, bool Repeat, TransportState State) _notified;
+    private (int Track, bool Transitioning, int Play, TransportState State) _notified;
     private bool _disposed;
 
     public MixPlayer(MixDocument mix, Func<IAudioOutput>? createOutput = null)
@@ -120,13 +120,13 @@ public sealed class MixPlayer : IDisposable
         }
     }
 
-    /// <summary>Plays looping tracks once instead of twice. Takes effect at once.</summary>
-    public bool PlayLoopsOnce
+    /// <summary>How many times a looping track plays. Takes effect at once.</summary>
+    public int LoopPlays
     {
-        get { lock (_gate) return _transport.PlayLoopsOnce; }
+        get { lock (_gate) return _transport.LoopPlays; }
         set
         {
-            lock (_gate) _transport.PlayLoopsOnce = value;
+            lock (_gate) _transport.LoopPlays = value;
             Changed?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -249,8 +249,8 @@ public sealed class MixPlayer : IDisposable
         return Open(_mix.Tracks[index]);
     }
 
-    private (int, bool, bool, TransportState) Snapshot() =>
-        (_transport.CurrentTrackIndex, _transport.IsTransitioning, _transport.OnLoopRepeat, _transport.State);
+    private (int, bool, int, TransportState) Snapshot() =>
+        (_transport.CurrentTrackIndex, _transport.IsTransitioning, _transport.CurrentPlay, _transport.State);
 
     private void Remember() => _notified = Snapshot();
 

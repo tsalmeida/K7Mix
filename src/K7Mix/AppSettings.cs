@@ -10,6 +10,9 @@ internal sealed class AppSettings
     public string? LastFolder { get; set; }
     public List<string> RecentFiles { get; set; } = [];
 
+    /// <summary>How many times the tracks a tape repeats are played. The listener's choice, kept for every tape.</summary>
+    public int LoopPlays { get; set; } = 2;
+
     public static string SettingsPath => Path.Combine(AppPaths.UserDataDirectory, "settings.json");
 
     public static AppSettings Load()

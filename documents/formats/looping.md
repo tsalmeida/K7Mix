@@ -16,8 +16,9 @@ The listener's loop is one button beside Play, Stop and Next, on the desktop and
 
 Rules that hold in every setting:
 
-- A track's own `loop` plays twice, whatever the loop button says. Under **Loop this track** it simply never ends.
-- The listener can turn that repeat off with **Play once** (`MixTransport.PlayLoopsOnce`), to hear a tape through without waiting. Only the Android player has the button so far. It takes effect at once: a track in its first pass moves on at its end.
+- A track's own `loop` keeps its number of plays, whatever the loop button says. Under **Loop this track** it simply never ends.
+- The listener chooses how many times such a track plays, with one button that steps through 2×, 3×, 5×, 7×, 10×, 1× and round again (`MixTransport.LoopPlays`). 2× is the default. The desktop and the Android player have it, on tapes with a track to repeat, and remember it for every tape. It takes effect at once: a track that has already played that often moves on at its end. The progress bar covers all the passes, with a mark where each repeat begins. The iPhone player does not have the button yet and plays twice.
+- The choice is the listener's and is not in the file. The lengths shown, printed and checked against the limits are always the author's two plays.
 - **Next** and **Previous** always honour the configured transition (see `skip-behavior.md`). In **Loop this track** either one leaves the track and the new one then repeats. In **No loop**, Next on the last track wraps to the first, and Previous on the first wraps to the last, like any other skip. The tape stops only when the last track ends on its own.
 - With **No loop**, the loop-back transition into the first track is never started; the last track plays to its end and playback stops there.
 - The listener's loop is a player setting. It is not written to the file and not read from it. A game that plays a `.k7m` has the default, **Loop the tape**; Running Wild and Knife and Card do not yet honour a track's `loop` (see `runningwild-playback.md`).

@@ -72,6 +72,38 @@ public class PlayerRenderTests : IDisposable
     }
 
     [Fact]
+    public void A_skip_between_tracks_without_a_transition_is_heard_as_a_crossfade()
+    {
+        var mix = new MixDocument { Title = "Test" };
+        mix.Tracks.Add(new MixTrack { Title = "A", Duration = TimeSpan.FromSeconds(12), OriginalSourcePath = Constant("a.wav", 0.5f, 12 * Rate) });
+        mix.Tracks.Add(new MixTrack { Title = "B", Duration = TimeSpan.FromSeconds(12), OriginalSourcePath = Constant("b.wav", -0.25f, 12 * Rate) });
+        foreach (var next in new[] { true, false })
+        {
+            using var player = new MixPlayer(mix);
+            player.StartOffline();
+            var buffer = new float[2 * 1234];
+            for (var i = 0; i < 20; i++) player.RenderOffline(buffer);
+            var last = buffer[^2];
+            Assert.Equal(0.5f, last, 3);
+            Assert.True(next ? player.Next() : player.Previous());
+
+            // The level slides from one track to the other over four seconds: a cut would be one step of 0.75.
+            var heard = 0;
+            while (heard < 5 * Rate)
+            {
+                player.RenderOffline(buffer);
+                for (var i = 0; i < buffer.Length; i += 2, heard++)
+                {
+                    Assert.True(Math.Abs(buffer[i] - last) < 0.01, $"Sample {heard} after the skip jumps from {last} to {buffer[i]}.");
+                    last = buffer[i];
+                    if (heard == 2 * Rate) Assert.InRange(last, 0.1f, 0.15f);
+                }
+            }
+            Assert.Equal(-0.25f, last, 3);
+        }
+    }
+
+    [Fact]
     public void An_ogg_that_opens_on_an_attack_starts_on_its_first_sample_every_time()
     {
         // NVorbis seeks to 0 in this file and lands 704 samples in.

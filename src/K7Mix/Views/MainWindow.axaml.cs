@@ -88,7 +88,7 @@ public partial class MainWindow : Window
                 case WalkmanKey.Play: OnPlayPauseClick(null, null!); break;
                 case WalkmanKey.Previous: OnPreviousClick(null, null!); break;
                 case WalkmanKey.Next: OnNextClick(null, null!); break;
-                default: OnBoxClick(null, null!); break;
+                default: ShowFace(TapeFace.Case); break; // eject
             }
         };
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
@@ -133,13 +133,13 @@ public partial class MainWindow : Window
             StickerColorBox.Text = _mix.Appearance.StickerColor.ToHex();
             TextColorBox.Text = _mix.Appearance.TextColor.ToHex();
             RebuildTracks();
-            TapeView.Apply(_mix);
             BoxPicture.Apply(_mix, now: true);
         }
         UpdateStatus();
         BindSelectedTrack();
         ShowTracks();
         ShowRepeat();
+        ShowPlays();
         UpdateNowPlaying();
     }
 
@@ -183,10 +183,13 @@ public partial class MainWindow : Window
         Avalonia.Automation.AutomationProperties.SetName(EditTracksButton, name);
     }
 
-    private void OnBoxClick(object? sender, RoutedEventArgs e)
+    /// <summary>The case, the tape, the Walkman, and round again.</summary>
+    private void OnBoxClick(object? sender, RoutedEventArgs e) => ShowFace(BoxPicture.Face.Next(TapeArt.HasWalkman));
+
+    private void ShowFace(TapeFace face)
     {
-        BoxPicture.ShowWalkman = !BoxPicture.ShowWalkman;
-        Avalonia.Automation.AutomationProperties.SetName(BoxButton, BoxPicture.ShowWalkman ? "Case" : "Walkman");
+        BoxPicture.Face = face;
+        Avalonia.Automation.AutomationProperties.SetName(BoxButton, face.Next(TapeArt.HasWalkman).ToString());
     }
 
     private string FormatTrackRow(int i)
@@ -262,7 +265,6 @@ public partial class MainWindow : Window
         if (HexColor.TryParse(TapeColorBox.Text, out var tape)) _mix.Appearance.TapeColor = tape;
         if (HexColor.TryParse(StickerColorBox.Text, out var sticker)) _mix.Appearance.StickerColor = sticker;
         if (HexColor.TryParse(TextColorBox.Text, out var text)) _mix.Appearance.TextColor = text;
-        TapeView.Apply(_mix);
         BoxPicture.Apply(_mix, now: false);
         RebuildTracks();
         UpdateStatus();
@@ -276,7 +278,6 @@ public partial class MainWindow : Window
         if (FontBox.SelectedItem is string name && CassetteFont.TryParse(name, out var font))
         {
             _mix.Appearance.Font = font;
-            TapeView.Apply(_mix);
             BoxPicture.Apply(_mix, now: true);
             PrintedCard.Apply(_mix);
         }
@@ -304,6 +305,7 @@ public partial class MainWindow : Window
         if (track is null) return;
         track.Loop = TrackLoopBox.IsChecked == true;
         RebuildTracks();
+        ShowPlays();
         UpdateStatus();
         UpdateNowPlaying();
     }
@@ -696,6 +698,7 @@ public partial class MainWindow : Window
         if (i < 0) return;
         _mix.Tracks.RemoveAt(i);
         RebuildTracks();
+        ShowPlays();
         UpdateStatus();
     }
 
@@ -833,9 +836,30 @@ public partial class MainWindow : Window
         RepeatLabel.IsVisible = label.Length > 0;
     }
 
+    /// <summary>How many times the tracks the tape repeats are played.</summary>
+    private void OnPlaysClick(object? sender, RoutedEventArgs e)
+    {
+        _settings.LoopPlays = MixTransport.NextLoopChoice(_settings.LoopPlays);
+        _settings.Save();
+        if (_player is not null) _player.LoopPlays = _settings.LoopPlays;
+        ShowPlays();
+        UpdateNowPlaying();
+    }
+
+    private void ShowPlays()
+    {
+        var plays = _settings.LoopPlays;
+        var name = plays switch { 1 => "Play once", 2 => "Play twice", _ => $"Play {plays} times" };
+        ToolTip.SetTip(PlaysButton, name);
+        Avalonia.Automation.AutomationProperties.SetName(PlaysButton, name);
+        PlaysLabel.Text = $"{plays}×";
+        // Only a tape with tracks to repeat has the choice.
+        PlaysButton.IsVisible = _mix.Tracks.Any(t => t.Loop);
+    }
+
     private void EnsurePlayer()
     {
-        _player ??= new MixPlayer(_mix) { Repeat = _repeat };
+        _player ??= new MixPlayer(_mix) { Repeat = _repeat, LoopPlays = _settings.LoopPlays };
         _player.Changed -= OnPlayerChanged;
         _player.Changed += OnPlayerChanged;
         _tick.Start();
@@ -895,9 +919,7 @@ public partial class MainWindow : Window
         }
 
         var side = t.DisplayedSide == 0 ? "A" : "B";
-        var loop = track.Loop
-            ? t.OnLoopRepeat ? " · repeat" : " · plays twice"
-            : "";
+        var loop = t.CurrentPlays > 1 ? $" · {t.CurrentPlay} of {t.CurrentPlays}" : "";
         var extra = t.IsTransitioning ? " · transition running" : "";
         NowPlayingTitle.Text = track.Title;
         NowPlayingText.Text =
@@ -921,7 +943,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Draws the playhead across the whole span the current track occupies, so a
-    /// looping track fills one bar over both passes and the mark shows where the
+    /// looping track fills one bar over all its passes and the marks show where each
     /// repeat begins.
     /// </summary>
     private void UpdateProgress()
@@ -931,7 +953,7 @@ public partial class MainWindow : Window
         if (t?.CurrentTrack is null || width <= 0)
         {
             ProgressFill.Width = 0;
-            LoopMark.IsVisible = false;
+            LoopMarks.Children.Clear();
             return;
         }
 
@@ -941,15 +963,19 @@ public partial class MainWindow : Window
             : 0;
         ProgressFill.Width = width * fraction;
 
-        if (t.LoopMarker is { } marker)
+        var markers = t.LoopMarkers;
+        while (LoopMarks.Children.Count > markers.Count) LoopMarks.Children.RemoveAt(LoopMarks.Children.Count - 1);
+        while (LoopMarks.Children.Count < markers.Count)
         {
-            LoopMark.IsVisible = true;
-            LoopMark.Margin = new Thickness(Math.Clamp(width * marker - 1, 0, width - 2), 0, 0, 0);
+            LoopMarks.Children.Add(new Avalonia.Controls.Shapes.Rectangle
+            {
+                Width = 2,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                [!Avalonia.Controls.Shapes.Shape.FillProperty] = this.GetResourceObservable("TkxText").ToBinding(),
+            });
         }
-        else
-        {
-            LoopMark.IsVisible = false;
-        }
+        for (var i = 0; i < markers.Count; i++)
+            LoopMarks.Children[i].Margin = new Thickness(Math.Clamp(width * markers[i] - 1, 0, width - 2), 0, 0, 0);
     }
 
     private void UpdateStatus()

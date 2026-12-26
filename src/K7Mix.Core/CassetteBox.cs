@@ -404,6 +404,13 @@ public static class CassetteBox
         DrawCase(canvas, look, JewelCaseShot.Size.Width, 0, k, true);
     });
 
+    /// <summary>The case from its front, as raw pixels.</summary>
+    public static Picture Case(MixDocument mix, int width) =>
+        Raw(mix, width, JewelCaseShot.Size.Width, JewelCaseShot.Size.Height, (canvas, look, k) => DrawCase(canvas, look, 0, 0, k, false));
+
+    /// <summary>The width over the height of <see cref="Case"/>.</summary>
+    public static double CaseAspect => JewelCaseShot.Size.Width / JewelCaseShot.Size.Height;
+
     /// <summary>The width over the height of <see cref="Cases"/>.</summary>
     public static double CasesAspect => CasesWidth / JewelCaseShot.Size.Height;
 

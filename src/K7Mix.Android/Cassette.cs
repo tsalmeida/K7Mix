@@ -321,6 +321,90 @@ internal sealed class BoxView(Context context, double tallest) : View(context)
     }
 }
 
+/// <summary>
+/// A tape on the shelf: its case, from the front. Tracing the plastic takes the phone a moment,
+/// so each case is drawn once, away from the screen, and kept until its tape or the app changes.
+/// </summary>
+internal sealed class CaseView(Context context) : View(context)
+{
+    private const int PixelWidth = 480;
+    private static readonly string Folder = System.IO.Path.Combine(Android.App.Application.Context.CacheDir!.AbsolutePath, "cases");
+    private static readonly long App = Android.App.Application.Context.PackageManager!
+        .GetPackageInfo(Android.App.Application.Context.PackageName!, 0)!.LastUpdateTime;
+    private static readonly SemaphoreSlim OneAtATime = new(1);
+    private static readonly Dictionary<string, Bitmap> Drawn = [];
+
+    private readonly Paint _paint = new(PaintFlags.FilterBitmap | PaintFlags.AntiAlias);
+    private string _key = "";
+    private Bitmap? _picture;
+
+    public void Show(FileInfo tape)
+    {
+        var key = $"{tape.Name} {tape.Length:x}-{tape.LastWriteTimeUtc.Ticks:x}-{App:x}.webp";
+        if (key == _key) return;
+        _key = key;
+        _picture = Drawn.GetValueOrDefault(key);
+        Invalidate();
+        if (_picture is not null) return;
+        Task.Run(async () =>
+        {
+            await OneAtATime.WaitAsync();
+            try
+            {
+                var picture = Draw(tape, key);
+                Post(() =>
+                {
+                    Drawn[key] = picture;
+                    if (key != _key) return; // the cell has another tape by now
+                    _picture = picture;
+                    Invalidate();
+                });
+            }
+            catch (Exception ex)
+            {
+                Android.Util.Log.Error("K7Mix", $"The case of {tape.Name} could not be drawn: {ex}");
+            }
+            finally
+            {
+                OneAtATime.Release();
+            }
+        });
+    }
+
+    private static Bitmap Draw(FileInfo tape, string key)
+    {
+        var kept = System.IO.Path.Combine(Folder, key);
+        if (File.Exists(kept) && BitmapFactory.DecodeFile(kept) is { } ready) return ready;
+        Directory.CreateDirectory(Folder);
+        foreach (var old in Directory.EnumerateFiles(Folder, "*.webp").Where(f => System.IO.Path.GetFileName(f).StartsWith(tape.Name + " ", StringComparison.Ordinal)))
+            File.Delete(old);
+        var artwork = System.IO.Path.Combine(Folder, "artwork");
+        try
+        {
+            var mix = K7mPackage.Peek(tape.FullName, artwork) ?? new MixDocument { Title = System.IO.Path.GetFileNameWithoutExtension(tape.Name) };
+            var webp = CassetteBox.CaseWebp(mix, PixelWidth);
+            File.WriteAllBytes(kept + ".part", webp);
+            File.Move(kept + ".part", kept, true);
+            return BitmapFactory.DecodeByteArray(webp, 0, webp.Length)!;
+        }
+        finally
+        {
+            if (Directory.Exists(artwork)) Directory.Delete(artwork, true);
+        }
+    }
+
+    protected override void OnMeasure(int widthSpec, int heightSpec)
+    {
+        var width = MeasureSpec.GetSize(widthSpec);
+        SetMeasuredDimension(width, (int)(width / CassetteBox.CaseAspect));
+    }
+
+    protected override void OnDraw(Canvas canvas)
+    {
+        if (_picture is not null) canvas.DrawBitmap(_picture, null, new RectF(0, 0, Width, Height), _paint);
+    }
+}
+
 /// <summary>The tracks as the back of the tape prints them. It is paper: nothing on it answers a finger.</summary>
 internal sealed class TrackCardView : View
 {
