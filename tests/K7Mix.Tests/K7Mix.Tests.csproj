@@ -21,6 +21,11 @@
     <ProjectReference Include="..\..\src\K7Mix.Core\K7Mix.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The parts of the app that need no window. -->
+    <Compile Include="..\..\src\K7Mix\HandOver.cs" Link="App\HandOver.cs" />
+    <Compile Include="..\..\src\K7Mix\PickerFolder.cs" Link="App\PickerFolder.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="..\..\fixtures\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="fixtures" />
   </ItemGroup>
 </Project>

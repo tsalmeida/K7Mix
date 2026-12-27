@@ -20,7 +20,6 @@ public partial class MainWindow : Window
     private RepeatMode _repeat = RepeatMode.Tape;
     private string? _packagePath;
     private int _suppressDepth;
-    private string? _extractFolder;
 
     /// <summary>An opened tape shows its printed track list; the list that edits is a button away.</summary>
     private bool _editingTracks = true;
@@ -96,17 +95,12 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         Opened += (_, _) =>
         {
-            var startup = args.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a));
-            if (startup is not null && File.Exists(startup))
-            {
-                if (startup.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
-                    ImportMarkdown(startup);
-                else if (startup.EndsWith(".k7m", StringComparison.OrdinalIgnoreCase))
-                    OpenPackage(startup);
-            }
             Bind();
+            // Before a tape starts, so the system's media session hears of it.
             _mediaKeys = new MediaKeyListener(this, MediaSessionOpen);
             _mediaKeys.Pressed += OnMediaKey;
+            if (args.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)) is { } startup) OpenFile(startup);
+            Program.HandOver?.Deliver(path => Dispatcher.UIThread.Post(() => OpenFile(path)));
         };
         _tick.Tick += OnTick;
         Closed += (_, _) =>
@@ -116,6 +110,17 @@ public partial class MainWindow : Window
             _player?.Dispose();
         };
     }
+
+    /// <summary>A file the app was started with, or one double-clicked while it runs.</summary>
+    private void OpenFile(string path)
+    {
+        if (!File.Exists(path)) StatusText.Text = $"{Path.GetFileName(path)} was not found.";
+        else if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) ImportMarkdown(path);
+        else if (path.EndsWith(".k7m", StringComparison.OrdinalIgnoreCase)) OpenPackage(path);
+    }
+
+    private async Task<IStorageFolder?> StartIn(string? folder) =>
+        PickerFolder.Nearest(folder) is { } start ? await StorageProvider.TryGetFolderFromPathAsync(start) : null;
 
     private void Bind()
     {
@@ -379,11 +384,14 @@ public partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Import Tekhnexos Markdown",
+            SuggestedStartLocation = await StartIn(_settings.PickerFolders.GetValueOrDefault("markdown")),
             AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType("Markdown") { Patterns = ["*.md"] }],
         });
         var path = files.FirstOrDefault()?.TryGetLocalPath();
-        if (path is not null) ImportMarkdown(path);
+        if (path is null) return;
+        _settings.RememberFolder("markdown", path);
+        ImportMarkdown(path);
     }
 
     private void ImportMarkdown(string path)
@@ -444,6 +452,7 @@ public partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open .k7m",
+            SuggestedStartLocation = await StartIn(_settings.LastFolder),
             AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType("K7 Mix") { Patterns = ["*.k7m"] }],
         });
@@ -451,14 +460,16 @@ public partial class MainWindow : Window
         if (path is not null) OpenPackage(path);
     }
 
+    /// <summary>Opens a tape and plays it, in place of the one that was playing. One that cannot be read leaves that one alone.</summary>
     private void OpenPackage(string path)
     {
         try
         {
-            _extractFolder = Path.Combine(AppPaths.UserDataDirectory, "open", Guid.NewGuid().ToString("N"));
+            var extractFolder = Path.Combine(AppPaths.UserDataDirectory, "open", Guid.NewGuid().ToString("N"));
+            var mix = K7mPackage.Load(path, extractFolder);
             _player?.Dispose();
             _player = null;
-            _mix = K7mPackage.Load(path, _extractFolder);
+            _mix = mix;
             _packagePath = path;
             _settings.Remember(path);
             _editingTracks = false;
@@ -466,6 +477,7 @@ public partial class MainWindow : Window
             StatusText.Text = _mix.Locked
                 ? "This mix is locked."
                 : "";
+            OnPlayPauseClick(null, null!);
         }
         catch (Exception ex)
         {
@@ -505,6 +517,7 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = lockedCopy ? "Save locked copy" : "Save mix",
+            SuggestedStartLocation = await StartIn(_packagePath is null ? _settings.LastFolder : Path.GetDirectoryName(_packagePath)),
             SuggestedFileName = suggested,
             FileTypeChoices = [new FilePickerFileType("K7 Mix") { Patterns = ["*.k7m"] }],
         });
@@ -549,6 +562,7 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Print",
+            SuggestedStartLocation = await StartIn(_packagePath is null ? _settings.LastFolder : Path.GetDirectoryName(_packagePath)),
             SuggestedFileName = Sanitize(_mix.Title) + " - print.pdf",
             FileTypeChoices = [new FilePickerFileType("PDF") { Patterns = ["*.pdf"] }],
         });
@@ -573,6 +587,7 @@ public partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Add audio",
+            SuggestedStartLocation = await StartIn(_settings.PickerFolders.GetValueOrDefault("audio")),
             AllowMultiple = true,
             FileTypeFilter =
             [
@@ -583,6 +598,7 @@ public partial class MainWindow : Window
         {
             var path = file.TryGetLocalPath();
             if (path is null) continue;
+            _settings.RememberFolder("audio", path);
             if (!FfmpegAudioEncoder.IsSupportedExtension(path))
             {
                 StatusText.Text = $"Unsupported file: {Path.GetFileName(path)}";
@@ -611,6 +627,7 @@ public partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Set audio file for selected track",
+            SuggestedStartLocation = await StartIn(_settings.PickerFolders.GetValueOrDefault("audio")),
             AllowMultiple = false,
             FileTypeFilter =
             [
@@ -619,6 +636,7 @@ public partial class MainWindow : Window
         });
         var path = files.FirstOrDefault()?.TryGetLocalPath();
         if (path is null) return;
+        _settings.RememberFolder("audio", path);
         if (!FfmpegAudioEncoder.IsSupportedExtension(path))
         {
             StatusText.Text = $"Unsupported file: {Path.GetFileName(path)}";
@@ -724,11 +742,13 @@ public partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Artwork",
+            SuggestedStartLocation = await StartIn(_settings.PickerFolders.GetValueOrDefault("artwork")),
             AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"] }],
         });
         var path = files.FirstOrDefault()?.TryGetLocalPath();
         if (path is null) return;
+        _settings.RememberFolder("artwork", path);
         assign(path);
         Bind();
     }

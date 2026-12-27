@@ -7,7 +7,12 @@ internal sealed class AppSettings
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
+    /// <summary>The folder of the last tape opened or saved.</summary>
     public string? LastFolder { get; set; }
+
+    /// <summary>The last folder each of the other pickers took a file from.</summary>
+    public Dictionary<string, string> PickerFolders { get; set; } = [];
+
     public List<string> RecentFiles { get; set; } = [];
 
     /// <summary>How many times the tracks a tape repeats are played. The listener's choice, kept for every tape.</summary>
@@ -36,6 +41,13 @@ internal sealed class AppSettings
         RecentFiles.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
         RecentFiles.Insert(0, path);
         if (RecentFiles.Count > 8) RecentFiles.RemoveRange(8, RecentFiles.Count - 8);
+        Save();
+    }
+
+    public void RememberFolder(string picker, string path)
+    {
+        if (Path.GetDirectoryName(path) is not { Length: > 0 } folder) return;
+        PickerFolders[picker] = folder;
         Save();
     }
 

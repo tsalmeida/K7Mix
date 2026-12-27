@@ -9,7 +9,8 @@ internal static class SingleInstance
 
     private static Mutex? _mutex;
 
-    public static bool TryAcquire()
+    /// <summary>False when another window is already there; it has then been given the file and brought forward.</summary>
+    public static bool TryAcquire(string? file)
     {
         _mutex = new Mutex(initiallyOwned: true, name: MutexName, createdNew: out var createdNew);
         if (createdNew) return true;
@@ -18,6 +19,8 @@ internal static class SingleInstance
         _mutex = null;
 
         AppLog.Info("Another K7 Mix instance is already running; activating it and exiting");
+        if (file is not null && !HandOver.Send(file))
+            AppLog.Info("The running K7 Mix did not take the file it was given: " + file);
         ActivateExistingWindow();
         return false;
     }
