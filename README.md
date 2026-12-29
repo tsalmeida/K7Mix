@@ -69,7 +69,7 @@ Preferred maximum 90 minutes, hard maximum 120 minutes, for the whole mix. Excee
 
 Each boundary is `none`, `crossfade Ds`, `fadeout Ds` or `silence Ds`. Skip always honours that boundary, and never cuts: into a track marked `none` it crossfades, while the tape reaching that boundary by itself stays gapless. Further skip requests while a transition is running are ignored. Play/Pause and Stop remain available. Previous is the same kind of skip, into the previous track (and from the first track back to the last); it does not seek inside the current one. There is no seeking or direct track selection, and no way to disable transition-honouring skip. The keyboard's media keys (play, pause, stop, next, previous) drive those controls.
 
-**Looping** takes three forms, all seamless to the sample: a track marked `loop` plays twice, or 1, 3, 5, 7 or 10 times when the listener chooses so; the listener's loop button beside Play, Stop and Next cycles *loop the tape* (the default: after the last track the tape comes back to the first), *loop this track*, and *no loop* (stop after the last track). See `documents/formats/looping.md`.
+**Looping** takes three forms, all seamless to the sample: a track marked `loop` plays twice, or 1, 3, 5, 7 or 10 times when the listener chooses so; the listener's loop button beside Play, Stop and Next cycles *loop the tape* (the default: after the last track the tape comes back to the first), *loop this track*, and *no loop* (stop after the last track). A tape can have an intro and an outro, which are left out of the loop. See `documents/formats/looping.md`.
 
 ---
 

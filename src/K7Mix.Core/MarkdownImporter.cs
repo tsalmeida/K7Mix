@@ -143,6 +143,7 @@ public static class MarkdownImporter
                 License = row.License,
                 Source = row.Source,
                 Loop = row.Loop,
+                Part = row.Part,
                 OriginalSourcePath = full,
                 SourceExtension = Path.GetExtension(full),
             });

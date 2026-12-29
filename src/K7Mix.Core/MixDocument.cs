@@ -38,6 +38,17 @@ public enum TrackKind
     Midi,
 }
 
+/// <summary>
+/// Where a track stands in the tape. A tape may open on an intro, which builds up from
+/// silence, and close on an outro, which goes back into it. Neither is part of the loop.
+/// </summary>
+public enum TrackPart
+{
+    Main,
+    Intro,
+    Outro,
+}
+
 public sealed class MixTrack
 {
     public string Id { get; set; } = NewId();
@@ -62,6 +73,9 @@ public sealed class MixTrack
     /// different tracks and the repeat crosses no such boundary.
     /// </summary>
     public bool Loop { get; set; }
+
+    /// <summary>The tape's intro, its outro, or neither: see <see cref="MixDocument.LoopRange"/>.</summary>
+    public TrackPart Part { get; set; } = TrackPart.Main;
 
     /// <summary>Left off the printed track list, as a passage between two tracks is. It still plays.</summary>
     public bool Unlisted { get; set; }
@@ -203,15 +217,42 @@ public sealed class MixDocument
         SideOf(trackIndex) == 0 ? EffectiveSideALabel : EffectiveSideBLabel;
 
     /// <summary>
-    /// The track after this one, wrapping to the first: the tape loops, so the last
-    /// track's successor is the first and there is no dead end.
+    /// The first and the last track of the loop: the whole tape, less an intro at its
+    /// start and an outro at its end. A tape with nothing else on it loops whole.
     /// </summary>
-    public int NextIndex(int trackIndex) =>
-        Tracks.Count == 0 ? 0 : trackIndex + 1 >= Tracks.Count ? 0 : trackIndex + 1;
+    public (int First, int Last) LoopRange
+    {
+        get
+        {
+            var first = 0;
+            var last = Tracks.Count - 1;
+            while (first < Tracks.Count && Tracks[first].Part == TrackPart.Intro) first++;
+            while (last >= 0 && Tracks[last].Part == TrackPart.Outro) last--;
+            return first <= last ? (first, last) : (0, Math.Max(Tracks.Count - 1, 0));
+        }
+    }
 
-    /// <summary>The track before this one, wrapping to the last. The mirror of <see cref="NextIndex"/>.</summary>
-    public int PreviousIndex(int trackIndex) =>
-        Tracks.Count == 0 ? 0 : trackIndex - 1 < 0 ? Tracks.Count - 1 : trackIndex - 1;
+    /// <summary>
+    /// The track after this one. While the tape loops, the last track of the loop is
+    /// followed by its first, and the outro and the intro are passed over; a tape played
+    /// once goes on into its outro. After the very last track comes the very first.
+    /// </summary>
+    public int NextIndex(int trackIndex, bool loops = true)
+    {
+        if (Tracks.Count == 0) return 0;
+        var (first, last) = LoopRange;
+        if (loops && trackIndex == last) return first;
+        return trackIndex + 1 >= Tracks.Count ? 0 : trackIndex + 1;
+    }
+
+    /// <summary>The track before this one. The mirror of <see cref="NextIndex"/>, and from an intro it is the loop's last track.</summary>
+    public int PreviousIndex(int trackIndex, bool loops = true)
+    {
+        if (Tracks.Count == 0) return 0;
+        var (first, last) = LoopRange;
+        if (loops && trackIndex <= first) return last;
+        return trackIndex - 1 < 0 ? Tracks.Count - 1 : trackIndex - 1;
+    }
 
     public void MoveTrack(int from, int to)
     {
@@ -264,6 +305,7 @@ public sealed class MixDocument
                 Duration = track.Duration,
                 TransitionIn = track.TransitionIn,
                 Loop = track.Loop,
+                Part = track.Part,
                 Unlisted = track.Unlisted,
                 OriginalSourcePath = track.OriginalSourcePath,
                 PackagedAudioPath = track.PackagedAudioPath,

@@ -37,7 +37,7 @@ The imported Markdown is kept as a source snapshot inside the package. After edi
 
 ## Tracks in csv format
 
-Header and rows: `filename,title,codename,license,source,loop`. Row order is playback order. `filename` is required and is resolved inside the Markdown file's folder; paths that leave that folder are rejected. Other cells may be empty. `loop` is optional and marks a track that plays through twice before the tape moves on; `yes`, `true`, `loop` or `1` turn it on and anything else, including an absent column, leaves it off. CSV quoting covers commas, quotation marks and embedded line breaks.
+Header and rows: `filename,title,codename,license,source,loop,part`. Row order is playback order. `filename` is required and is resolved inside the Markdown file's folder; paths that leave that folder are rejected. Other cells may be empty. `loop` is optional and marks a track that plays through twice before the tape moves on; `yes`, `true`, `loop` or `1` turn it on and anything else, including an absent column, leaves it off. `part` is optional too: `intro` on the first row or `outro` on the last keeps that track out of the loop. CSV quoting covers commas, quotation marks and embedded line breaks.
 
 The supplied Summer bangers export has cassette metadata and no track list. That is valid: import it, then add tracks in K7 Mix.
 

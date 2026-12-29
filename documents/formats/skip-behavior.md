@@ -21,7 +21,7 @@ Listener controls: Play/Pause, Stop, Next, Previous and the loop button (see `lo
 
 ## The end of the tape
 
-By default, after the final track the tape **loops back to the first**, crossing the first track's own transition. Playback does not stop and does not need to be restarted. Next on the last track takes the same boundary, so it wraps rather than being ignored. The listener can instead choose *no loop* (the tape stops after the last track) or *loop this track*; see `looping.md`.
+By default, after the final track the tape **loops back to the first**, crossing the first track's own transition. Playback does not stop and does not need to be restarted. Next on the last track takes the same boundary, so it wraps rather than being ignored. A tape with an intro or an outro loops between them, and Next and Previous pass over them the same way. The listener can instead choose *no loop* (the tape stops after the last track) or *loop this track*; see `looping.md`.
 
 ## Looping tracks
 

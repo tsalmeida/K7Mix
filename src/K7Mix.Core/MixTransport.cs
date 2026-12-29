@@ -10,11 +10,11 @@ public enum TransportState
 /// <summary>What the listener asked the player to do when a track or the tape ends.</summary>
 public enum RepeatMode
 {
-    /// <summary>The tape loops back to its first track. The default, and the only behaviour of the games.</summary>
+    /// <summary>The tape loops back to its first track, past any intro and outro. The default, and the only behaviour of the games.</summary>
     Tape,
-    /// <summary>The track that is playing starts again, seamlessly, until the listener moves on.</summary>
+    /// <summary>The track that is playing starts again, seamlessly, until the listener moves on. An intro or an outro does not repeat.</summary>
     Track,
-    /// <summary>Playback stops after the last track.</summary>
+    /// <summary>Playback stops after the last track, the outro when there is one.</summary>
     Off,
 }
 
@@ -24,7 +24,8 @@ public enum RepeatMode
 /// transition is running are ignored, not queued. Play/Pause and Stop remain
 /// available. A skip never cuts: into a track whose own transition is 'none' it
 /// crossfades. After the last track the tape loops back to the first, crossing the
-/// first track's own transition. Previous is the same kind of skip as Next, into
+/// first track's own transition. An intro is played once, when the tape starts from
+/// its beginning, and an outro only when the tape is not looping. Previous is the same kind of skip as Next, into
 /// the previous track. There is no seeking and no direct track selection.
 /// </summary>
 public sealed class MixTransport
@@ -82,13 +83,19 @@ public sealed class MixTransport
     /// <summary>The most of a track's music that is faded out before a skip's silence.</summary>
     private static readonly TimeSpan SilenceFade = TimeSpan.FromSeconds(1);
 
-    private int PlaysOf(MixTrack track) => track.Loop ? _loopPlays : 1;
+    private int PlaysOf(MixTrack track) => track.Loop && track.Part == TrackPart.Main ? _loopPlays : 1;
     private TimeSpan SpanOf(MixTrack track) => track.Duration * PlaysOf(track);
 
     /// <summary>The repeats of this track already behind the playhead, as far as its span counts them.</summary>
     private int RepeatsBehind(MixTrack track) => Math.Min(_repeatsPlayed, PlaysOf(track) - 1);
 
-    private bool IsLastTrack => _mix.NextIndex(_index) <= _index;
+    private bool IsLastTrack => _index >= _mix.Tracks.Count - 1;
+
+    /// <summary>The track that follows this one when it ends, as the loop is set now.</summary>
+    public int UpcomingTrackIndex => _mix.NextIndex(_index, Repeat != RepeatMode.Off);
+
+    /// <summary>Whether the listener's loop of one track holds this one.</summary>
+    private bool RepeatsTrack(MixTrack track) => Repeat == RepeatMode.Track && track.Part == TrackPart.Main;
     public bool IsPlaying => _state == TransportState.Playing;
     public bool IsTransitioning => _inTransition;
     public int CurrentTrackIndex => _index;
@@ -180,7 +187,7 @@ public sealed class MixTransport
     {
         if (_state == TransportState.Stopped || !HasTracks) return false;
         if (_inTransition) return false;
-        Skip(_mix.NextIndex(_index));
+        Skip(UpcomingTrackIndex);
         return true;
     }
 
@@ -194,7 +201,7 @@ public sealed class MixTransport
     {
         if (_state == TransportState.Stopped || !HasTracks) return false;
         if (_inTransition) return false;
-        Skip(_mix.PreviousIndex(_index));
+        Skip(_mix.PreviousIndex(_index, Repeat != RepeatMode.Off));
         return true;
     }
 
@@ -278,7 +285,7 @@ public sealed class MixTransport
 
         // The listener's own loop of one track: the same seamless return to zero as an
         // authored repeat, with no end to it.
-        if (Repeat == RepeatMode.Track)
+        if (RepeatsTrack(track))
         {
             if (delta < remaining)
             {
@@ -319,8 +326,8 @@ public sealed class MixTransport
         }
 
         // The boundary leaving this track is owned by whichever track comes next,
-        // and on the last track that is the first one: the tape loops.
-        var to = _mix.NextIndex(_index);
+        // and on the loop's last track that is its first one: the tape loops.
+        var to = UpcomingTrackIndex;
         var transition = _mix.Tracks[to].TransitionIn;
         var autoAt = AutomaticStartOffset(track, transition);
         var untilAuto = autoAt - _positionOnTrack;
@@ -400,9 +407,9 @@ public sealed class MixTransport
             var track = _mix.Tracks[_index];
             var remaining = Max(track.Duration - _positionOnTrack, TimeSpan.Zero);
             if (_repeatsPlayed < PlaysOf(track) - 1) return remaining;
-            if (Repeat == RepeatMode.Track) return remaining;
+            if (RepeatsTrack(track)) return remaining;
             if (Repeat == RepeatMode.Off && IsLastTrack) return remaining;
-            var to = _mix.NextIndex(_index);
+            var to = UpcomingTrackIndex;
             var untilAuto = AutomaticStartOffset(track, _mix.Tracks[to].TransitionIn) - _positionOnTrack;
             return untilAuto >= TimeSpan.Zero && untilAuto < remaining ? untilAuto : remaining;
         }

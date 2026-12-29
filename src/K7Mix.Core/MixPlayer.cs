@@ -208,7 +208,7 @@ public sealed class MixPlayer : IDisposable
         if (!_transport.HasTracks) return -1;
         if (_transport.IsTransitioning)
             return _incoming is null && _transport.IncomingTrackIndex is { } to ? to : -1;
-        return _mix.NextIndex(_transport.CurrentTrackIndex);
+        return _transport.UpcomingTrackIndex;
     }
 
     private void Prepare(int index)

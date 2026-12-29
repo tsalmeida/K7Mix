@@ -5,7 +5,7 @@ namespace K7Mix.Core;
 public static class TrackCsv
 {
     public static readonly string[] Header =
-        ["filename", "title", "codename", "license", "source", "loop"];
+        ["filename", "title", "codename", "license", "source", "loop", "part"];
 
     public static IReadOnlyList<TrackCsvRow> Parse(string csv, MixIssueList issues)
     {
@@ -33,7 +33,8 @@ public static class TrackCsv
                 Cell(cells, 2).Trim(),
                 Cell(cells, 3).Trim(),
                 Cell(cells, 4).Trim(),
-                IsLoop(Cell(cells, 5))));
+                IsLoop(Cell(cells, 5)),
+                PartOf(Cell(cells, 6))));
         }
 
         return rows;
@@ -50,7 +51,8 @@ public static class TrackCsv
             sb.Append(Quote(row.Codename)).Append(',');
             sb.Append(Quote(row.License)).Append(',');
             sb.Append(Quote(row.Source)).Append(',');
-            sb.AppendLine(row.Loop ? "yes" : "");
+            sb.Append(row.Loop ? "yes" : "").Append(',');
+            sb.AppendLine(row.Part == TrackPart.Main ? "" : row.Part.ToString().ToLowerInvariant());
         }
         return sb.ToString();
     }
@@ -65,6 +67,14 @@ public static class TrackCsv
          text.Equals("true", StringComparison.OrdinalIgnoreCase) ||
          text.Equals("loop", StringComparison.OrdinalIgnoreCase) ||
          text == "1");
+
+    /// <summary>"intro", "outro", or neither. A word this reader does not know is an ordinary track.</summary>
+    internal static TrackPart PartOf(string? word) => word?.Trim().ToLowerInvariant() switch
+    {
+        "intro" => TrackPart.Intro,
+        "outro" => TrackPart.Outro,
+        _ => TrackPart.Main,
+    };
 
     private static bool LooksLikeHeader(IReadOnlyList<string> cells) =>
         cells.Count > 0 && cells[0].Trim().Equals("filename", StringComparison.OrdinalIgnoreCase);
@@ -141,4 +151,5 @@ public sealed record TrackCsvRow(
     string Codename,
     string License,
     string Source,
-    bool Loop = false);
+    bool Loop = false,
+    TrackPart Part = TrackPart.Main);

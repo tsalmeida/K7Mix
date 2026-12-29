@@ -489,6 +489,7 @@ internal sealed class ManifestDto
             EncodedProfile = t.IsMidi ? null : t.EncodedProfile,
             TransitionIn = t.TransitionIn.ToToken(),
             Loop = t.Loop,
+            Part = t.Part == TrackPart.Main ? null : t.Part.ToString().ToLowerInvariant(),
             Unlisted = t.Unlisted ? true : null,
             GainDb = t.GainDb == 0 ? null : t.GainDb,
             Spatial = t.Spatial,
@@ -547,6 +548,7 @@ internal sealed class ManifestDto
                 Duration = TimeSpan.FromSeconds(t.DurationSeconds),
                 TransitionIn = TransitionParser.Parse(t.TransitionIn, mix.Tracks.Count),
                 Loop = t.Loop,
+                Part = TrackCsv.PartOf(t.Part),
                 Unlisted = t.Unlisted ?? false,
                 PackagedAudioPath = file,
                 OriginalSourcePath = Combine(root, file),
@@ -657,6 +659,9 @@ internal sealed class TrackDto
 
     /// <summary>Play this track through twice before moving on.</summary>
     public bool Loop { get; set; }
+
+    /// <summary>"intro" or "outro" for the track before or after the loop; absent for every other.</summary>
+    public string? Part { get; set; }
 
     /// <summary>Plays, but is not printed in the track list.</summary>
     public bool? Unlisted { get; set; }

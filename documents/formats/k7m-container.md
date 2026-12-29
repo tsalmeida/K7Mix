@@ -23,7 +23,7 @@ Internal paths and track ids are stable across re-saves. Track ids are assigned 
 
 `manifest.json` names format `k7m` and a `formatVersion` from 1 to 3. A version beyond the one a reader knows is rejected with a clear message.
 
-Each track carries `transitionIn`, the boundary that brings playback into it, and `loop`, which plays the track through twice before moving on. The first track's `transitionIn` is the loop back from the end of the tape.
+Each track carries `transitionIn`, the boundary that brings playback into it, and `loop`, which plays the track through twice before moving on. The first track's `transitionIn` is the loop back from the end of the tape. An optional `part`, `"intro"` on the first track or `"outro"` on the last, keeps that track out of the loop (see `looping.md`); the loop back then belongs to the first track after the intro. It needs no newer format version: a reader that does not know it plays the track in its place.
 
 The case and the box are described in `cassette-box.md`. Optional fields print it: `subtitle` on the tape; `logo` and `stripes` (a list of colours) in `appearance`; `brandFont`, `brandFontFamily` and `brandWords` in `appearance` (the maker's own face, and the words at the title's ends set in it); `unlisted: true` on a track that plays but is not printed in the track list, as a passage between two tracks. A reader that does not know them ignores them.
 

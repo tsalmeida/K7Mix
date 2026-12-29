@@ -331,6 +331,9 @@
                 <CheckBox x:Name="TrackLoopBox"
                           Content="Play twice"
                           IsCheckedChanged="OnTrackLoopChanged" />
+                <TextBlock Classes="caption" Text="Part" />
+                <ComboBox x:Name="TrackPartBox" SelectionChanged="OnTrackPartChanged"
+                          AutomationProperties.Name="Part" />
                 <TextBlock Classes="caption" Text="Transition in" />
                 <TextBlock x:Name="TransitionHintText" Classes="caption" TextWrapping="Wrap" />
                 <ComboBox x:Name="TransitionKindBox" SelectionChanged="OnTransitionChanged" />

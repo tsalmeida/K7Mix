@@ -77,6 +77,7 @@ public partial class MainWindow : Window
                 StatusBar.IsVisible = !string.IsNullOrWhiteSpace(StatusText.Text);
         };
         FontBox.ItemsSource = CassetteFont.All.Select(f => f.DisplayName).ToList();
+        TrackPartBox.ItemsSource = Enum.GetValues<TrackPart>();
         TransitionKindBox.ItemsSource = new[] { "none", "crossfade", "fadeout", "silence" };
         TrackList.ItemsSource = _trackRows;
         BoxPicture.KeyPressed += key =>
@@ -205,9 +206,10 @@ public partial class MainWindow : Window
         var loop = t.Loop ? " ×2" : "";
         var midi = t.IsMidi ? " · MIDI" : t.IsSpatial ? " · Binaural" : "";
         // The transition is drawn pointing in, because that is the track it belongs
-        // to. On the first track the arrow curls back: it is the loop to the start.
-        var arrow = i == 0 ? "↩" : "←";
-        return $"{i + 1}. [{side}] {t.Title}{code}{midi}{loop}  " +
+        // to. On the loop's first track the arrow curls back: it is the loop to the start.
+        var arrow = i == _mix.LoopRange.First ? "↩" : "←";
+        var part = t.Part == TrackPart.Main ? "" : $" · {t.Part}";
+        return $"{i + 1}. [{side}] {t.Title}{code}{part}{midi}{loop}  " +
                $"{MixValidator.FormatMinutes(t.Duration)}  {arrow} {t.TransitionIn.ToToken()}";
     }
 
@@ -235,6 +237,8 @@ public partial class MainWindow : Window
         AudioOpenButton.IsEnabled = audioExists;
         AudioFolderButton.IsEnabled = audioExists;
         TrackLoopBox.IsChecked = track?.Loop ?? false;
+        TrackLoopBox.IsEnabled = track?.Part != TrackPart.Outro && track?.Part != TrackPart.Intro;
+        TrackPartBox.SelectedItem = track?.Part ?? TrackPart.Main;
         TrackMidiBox.IsVisible = track is not null && MixTrack.IsMidiFile(track.OriginalSourcePath);
         TrackMidiBox.IsChecked = track?.IsMidi ?? false;
         TransitionKindBox.SelectedItem = track?.TransitionIn.Kind switch
@@ -249,7 +253,7 @@ public partial class MainWindow : Window
             : track.TransitionIn.Duration.TotalSeconds.ToString("0.###");
         TransitionHintText.Text = track is null
             ? ""
-            : TrackList.SelectedIndex == 0
+            : TrackList.SelectedIndex == _mix.LoopRange.First
                 ? "Loops back from the last track."
                 : "";
     }
@@ -310,6 +314,21 @@ public partial class MainWindow : Window
         if (track is null) return;
         track.Loop = TrackLoopBox.IsChecked == true;
         RebuildTracks();
+        ShowPlays();
+        UpdateStatus();
+        UpdateNowPlaying();
+    }
+
+    /// <summary>An intro or an outro is outside the loop, so it plays once.</summary>
+    private void OnTrackPartChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (Suppressed) return;
+        var track = _editingTrack;
+        if (track is null || TrackPartBox.SelectedItem is not TrackPart part || part == track.Part) return;
+        track.Part = part;
+        if (part != TrackPart.Main) track.Loop = false;
+        RebuildTracks();
+        BindSelectedTrack();
         ShowPlays();
         UpdateStatus();
         UpdateNowPlaying();

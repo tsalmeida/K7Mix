@@ -42,6 +42,13 @@ public static class MixValidator
             if (track.Duration <= TimeSpan.Zero)
                 issues.Error($"Track {i + 1} ('{track.Title}') has no duration.");
 
+            if (track.Part == TrackPart.Intro && i != 0)
+                issues.Error($"Track {i + 1} ('{track.Title}') is an intro. Only the first track can be the intro.");
+            if (track.Part == TrackPart.Outro && i != mix.Tracks.Count - 1)
+                issues.Error($"Track {i + 1} ('{track.Title}') is an outro. Only the last track can be the outro.");
+            if (track.Part != TrackPart.Main && track.Loop)
+                issues.Error($"Track {i + 1} ('{track.Title}') is outside the loop, so it cannot play twice.");
+
             if (track.IsMidi)
             {
                 if (!string.Equals(track.Synth ?? KacPiano.Id, KacPiano.Id, StringComparison.OrdinalIgnoreCase))
@@ -50,6 +57,9 @@ public static class MixValidator
                     issues.Error($"Track {i + 1} ('{track.Title}') is a MIDI track, but its file is not a .mid.");
             }
         }
+
+        if (mix.Tracks.Count > 0 && mix.Tracks.All(t => t.Part != TrackPart.Main))
+            issues.Error("The tape needs a track between its intro and its outro.");
 
         var midiCount = mix.Tracks.Count(t => t.IsMidi);
         if (midiCount > MixDocument.MaxMidiTracks)
